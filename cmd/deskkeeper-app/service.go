@@ -242,7 +242,88 @@ func (s *AppService) SaveInstance(oldName string, in Instance) error {
 	}
 	mgr.SetConfig(&next)
 	if !c.Disabled {
-		return mgr.Start(c.Name)
+		// A missing CLI is shown on the card (needs attention); the
+		// settings are saved either way so the dialog can close.
+		_ = mgr.Start(c.Name)
+	}
+	return nil
+}
+
+// AgentInfo tells the window whether an agent's CLI can be found.
+type AgentInfo struct {
+	Agent      string `json:"agent"`
+	Found      bool   `json:"found"`
+	Path       string `json:"path"`
+	Configured string `json:"configured"`
+}
+
+// Agents reports where each agent CLI is.
+func (s *AppService) Agents() []AgentInfo {
+	s.mu.Lock()
+	cfg := *s.cfg
+	s.mu.Unlock()
+	var out []AgentInfo
+	for _, a := range []struct{ name, configured string }{
+		{config.AgentClaude, cfg.ClaudePath},
+		{config.AgentCopilot, cfg.CopilotPath},
+		{config.AgentAgy, cfg.AgyPath},
+	} {
+		info := AgentInfo{Agent: a.name, Configured: a.configured}
+		if p, err := supervisor.ResolveBinary(a.configured, a.name); err == nil {
+			info.Found, info.Path = true, p
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+// PickExecutable lets the user choose an agent CLI's executable.
+func (s *AppService) PickExecutable(agent string) (string, error) {
+	return s.app.Dialog.OpenFile().
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		SetTitle(tr("Choose the "+agent+" executable", agent+" の実行ファイルを選ぶ")).
+		PromptForSingleSelection()
+}
+
+// SetAgentPath stores where an agent CLI is ("" = look it up in PATH) and
+// restarts that agent's hosts.
+func (s *AppService) SetAgentPath(agent, path string) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	path = strings.TrimSpace(path)
+	if path != "" {
+		if fi, err := os.Stat(path); err != nil || fi.IsDir() {
+			return fmt.Errorf(tr("not a file: %s", "ファイルではありません：%s"), path)
+		}
+	}
+	s.mu.Lock()
+	next := *s.cfg
+	switch agent {
+	case config.AgentClaude:
+		next.ClaudePath = path
+	case config.AgentCopilot:
+		next.CopilotPath = path
+	case config.AgentAgy:
+		next.AgyPath = path
+	default:
+		s.mu.Unlock()
+		return fmt.Errorf("unknown agent %q", agent)
+	}
+	if err := config.Save(s.cfgPath, &next); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	s.cfg = &next
+	mgr := s.mgr
+	s.mu.Unlock()
+	mgr.SetConfig(&next)
+	for _, in := range next.Instances {
+		if in.Agent == agent && !in.Disabled {
+			mgr.Stop(in.Name)
+			_ = mgr.Start(in.Name)
+		}
 	}
 	return nil
 }

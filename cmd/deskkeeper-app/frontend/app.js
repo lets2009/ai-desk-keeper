@@ -33,6 +33,8 @@ const T = {
                "初めて使う前に、このフォルダで一度 Claude Code を開き（「ターミナルで直す」）、ログインとフォルダの信頼を済ませてください。"],
   noteCopilot: ["macOS/Linux only. Open copilot once in this folder, choose “Yes, and remember”, then in /environments turn on “Accept remote connections” and “Allow creating new sessions”.",
                 "macOS・Linux のみ。このフォルダで一度 copilot を開いて「Yes, and remember」を選び、/environments で「Accept remote connections」と「Allow creating new sessions」を On にしてください。"],
+  pickCli: ["Choose location…", "場所を指定…"],
+  cliMissing: ["%s was not found on this computer. Install it, or choose where its executable is.", "このパソコンで %s が見つかりません。インストールするか、実行ファイルの場所を指定してください。"],
   noteAgy: ["agy runs its own background service; AI Desk Keeper starts it when it is not running.",
             "agy は自分で常駐します。止まっていれば AI Desk Keeper が起動します。"],
 };
@@ -67,7 +69,11 @@ const HINTS_JA = [
   [/^sign-in not confirmed.*/, "ログインを確認できませんでした。求められたら copilot login を実行してください"],
   [/^remote-control daemon: running$/, "遠隔操作の常駐：動作中"],
   [/^remote-control daemon: (.+) \(deskkeeper run will start it\)$/, "遠隔操作の常駐：$1（AI Desk Keeper が起動します）"],
-  [/^`(\w+)` not found in PATH.*/, "$1 が見つかりません。インストールしてください"],
+  [/^`(\w+)` not found in PATH.*/, "$1 が見つかりません。インストールするか、「場所を指定…」で実行ファイルを選んでください"],
+  [/^duplicate instance name "(.+)"$/, "「$1」という名前はもう使われています。別の名前にしてください"],
+  [/^(.+) and (.+) use the same dir (.+) \(one Remote Control host per folder\)$/, "$3 はもう「$1」で使っています。1 つのフォルダに待ち受けは 1 つだけです"],
+  [/^instance \d+: invalid name .*/, "名前は英数字と . _ - だけで付けてください"],
+  [/^only one (agy|copilot) instance is supported.*/, "$1 の待ち受けは 1 台に 1 つだけです"],
   [/run `claude` once in (.+) and accept the workspace trust dialog/, "$1 で一度 Claude Code を開き、フォルダを信頼してください（「ターミナルで直す」）"],
   [/sign in to Claude Code.*/, "Claude Code にログインしていません。「ターミナルで直す」を押し、開いた窓で /login してください"],
   [/another Remote Control host is already registered for this folder/, "このフォルダには別の待ち受けがすでに登録されています"],
@@ -76,7 +82,7 @@ const HINTS_JA = [
   [/turn on "Accept remote connections"/, "copilot の /environments → Incoming connections で「Accept remote connections」を On にしてください"],
   [/sign in: run `copilot login`.*/, "copilot にログインしてください（copilot login）"],
   [/create the folder or fix `dir`.*/, "フォルダが見つかりません。フォルダを作るか、設定でフォルダを選び直してください"],
-  [/install the CLI or set its path.*/, "CLI が見つかりません。インストールしてください"],
+  [/install the CLI or set its path.*/, "CLI が見つかりません。インストールするか、「設定」→「場所を指定…」で実行ファイルを選んでください"],
   [/copilot instances are not supported on Windows yet|use macOS or Linux for copilot.*/, "Windows ではまだ Copilot を使えません"],
   [/run `agy remote-control start` by hand.*/, "ターミナルで agy remote-control start を実行して、必要な操作を確かめてください"],
 ];
@@ -152,8 +158,31 @@ $("list").addEventListener("click", async (ev) => {
   refresh();
 });
 
+const CLI_NAMES = { claude: "Claude Code (claude)", copilot: "Copilot CLI (copilot)", agy: "Antigravity CLI (agy)" };
+let agentsInfo = [];
+async function refreshAgents() {
+  try { agentsInfo = await call("Agents"); } catch (e) { agentsInfo = []; }
+  showCliState();
+}
+function showCliState() {
+  const a = $("agentSel").value, info = agentsInfo.find(x => x.agent === a);
+  const missing = info && !info.found;
+  $("cliMissing").classList.toggle("hidden", !missing);
+  if (missing) $("cliMissingText").textContent = t("cliMissing", CLI_NAMES[a] || a);
+}
+$("pickCli").addEventListener("click", async () => {
+  const a = $("agentSel").value;
+  try {
+    const p = await call("PickExecutable", a);
+    if (!p) return;
+    await call("SetAgentPath", a, p);
+    await refreshAgents();
+  } catch (e) { $("editError").textContent = hintText(e.message || String(e)); }
+});
+
 function updateAgentFields() {
   const a = $("agentSel").value;
+  showCliState();
   document.querySelectorAll(".for-dir").forEach(el => el.classList.toggle("hidden", a === "agy"));
   document.querySelectorAll(".for-claude").forEach(el => el.classList.toggle("hidden", a !== "claude"));
   document.querySelectorAll(".for-agy").forEach(el => el.classList.toggle("hidden", a !== "agy"));
@@ -178,6 +207,7 @@ function openEditor(inst) {
     f.permissionMode.value = inst.permissionMode || ""; f.loginScoped.checked = !!inst.loginScoped;
   }
   updateAgentFields();
+  refreshAgents();
   $("editor").showModal();
 }
 
@@ -201,7 +231,7 @@ $("editForm").addEventListener("submit", async (ev) => {
   try {
     await call("SaveInstance", editing ? editing.name : "", inst);
     $("editor").close(); refresh();
-  } catch (e) { $("editError").textContent = e.message || e; }
+  } catch (e) { $("editError").textContent = hintText(e.message || String(e)); }
 });
 
 function showPanel(title, html) { $("panelTitle").textContent = title; $("panelBody").innerHTML = html; $("panel").showModal(); }
