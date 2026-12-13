@@ -12,23 +12,23 @@ import (
 // openTerminal opens a terminal window in dir running the agent's CLI, so
 // the user can do the one-time setup (sign-in, trusting the folder)
 // themselves. deskkeeper never does it for them.
-func openTerminal(dir, bin string) error {
+func openTerminal(dir, bin string, args ...string) error {
 	switch runtime.GOOS {
 	case "darwin":
 		script := fmt.Sprintf(`tell application "Terminal"
 	activate
-	do script "cd " & quoted form of %q & " && " & quoted form of %q
-end tell`, dir, bin)
+	do script "cd " & quoted form of %q & " && " & %q
+end tell`, dir, shCommand(bin, args))
 		return exec.Command("osascript", "-e", script).Run()
 	case "windows":
 		// start "<title>" /D <dir> cmd /k <bin>
-		return exec.Command("cmd", "/c", "start", "AI Desk Keeper", "/D", dir, "cmd", "/k", bin).Start()
+		return exec.Command("cmd", append([]string{"/c", "start", "AI Desk Keeper", "/D", dir, "cmd", "/k", bin}, args...)...).Start()
 	default:
 		shell := os.Getenv("SHELL")
 		if shell == "" {
 			shell = "/bin/sh"
 		}
-		inner := fmt.Sprintf("%s; exec %s", shQuote(bin), shQuote(shell))
+		inner := fmt.Sprintf("%s; exec %s", shCommand(bin, args), shQuote(shell))
 		candidates := [][]string{
 			{"x-terminal-emulator", "-e", "sh", "-c", inner},
 			{"gnome-terminal", "--", "sh", "-c", inner},
@@ -48,6 +48,14 @@ end tell`, dir, bin)
 		}
 		return errors.New("no terminal emulator found")
 	}
+}
+
+func shCommand(bin string, args []string) string {
+	parts := []string{shQuote(bin)}
+	for _, a := range args {
+		parts = append(parts, shQuote(a))
+	}
+	return strings.Join(parts, " ")
 }
 
 func shQuote(s string) string {

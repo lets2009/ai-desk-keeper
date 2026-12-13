@@ -476,6 +476,10 @@ func (s *AppService) Fix(name string) error {
 	if dir == "" {
 		dir, _ = os.UserHomeDir()
 	}
+	if in.Agent == config.AgentAgy {
+		// Run the same start command, so agy can show what it needs.
+		return openTerminal(dir, bin, supervisor.AgyStartArgs(*in)...)
+	}
 	return openTerminal(dir, bin)
 }
 

@@ -2,6 +2,7 @@ package supervisor
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -29,9 +30,21 @@ func AgyStatus(ctx context.Context, bin string) (status, raw string, err error) 
 }
 
 // runAgy makes sure the agy remote-control daemon is running. agy manages its
-// own daemon, so deskkeeper only checks and starts it; it does not stop it.
+// own daemon, so machiuke only checks and starts it; it does not stop it.
+// Every check that changes the picture and every start goes to the
+// instance log, so the user can see what agy answered.
 func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 	bo := newBackoff()
+	failedStarts := 0
+	lastLogged := ""
+	logLine := func(format string, a ...any) {
+		w, err := openLog(s.stateDir, in.Name)
+		if err != nil {
+			return
+		}
+		fmt.Fprintf(w, "%s %s\n", stamp(), fmt.Sprintf(format, a...))
+		w.Close()
+	}
 	for {
 		wait := agyPollInterval
 		status, raw, err := AgyStatus(ctx, s.agyPath)
@@ -39,9 +52,13 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			s.store.Update(in.Name, func(st *state.Instance) { st.Status = state.Stopped })
 			return
 		}
-		switch {
-		case err == nil && status == "running":
+		if line := "status: " + firstNonEmpty(status, raw, errString(err)); line != lastLogged {
+			logLine("%s", line)
+			lastLogged = line
+		}
+		if err == nil && status == "running" {
 			bo.reset()
+			failedStarts = 0
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
 				st.Status = state.Running
@@ -49,19 +66,40 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				st.CheckedAt = time.Now()
 				st.NextRetryAt = time.Time{}
 			})
-		default:
-			startErr := s.agyStart(ctx, in)
+		} else {
+			out, startErr := s.agyStart(ctx, in)
+			logLine("agy %s -> %s", strings.Join(agyStartArgs(in), " "), firstNonEmpty(out, errString(startErr), "(no output)"))
+			// Give the daemon a moment, then look again.
+			select {
+			case <-ctx.Done():
+				s.store.Update(in.Name, func(st *state.Instance) { st.Status = state.Stopped })
+				return
+			case <-time.After(3 * time.Second):
+			}
+			status2, raw2, err2 := AgyStatus(ctx, s.agyPath)
+			if err2 == nil && status2 == "running" {
+				logLine("status: running")
+				lastLogged = "status: running"
+				continue
+			}
+			failedStarts++
 			wait = bo.next()
+			needsUser := startErr != nil || failedStarts >= 2
+			if needsUser {
+				wait = maxBackoff
+			}
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
 				st.Status = state.Backoff
 				st.Restarts++
 				st.CheckedAt = time.Now()
-				st.LastError = "daemon status: " + firstNonEmpty(status, raw)
-				if startErr != "" {
+				st.LastError = "daemon status: " + firstNonEmpty(status2, raw2, status, raw)
+				if startErr != nil {
+					st.LastError = firstNonEmpty(out, startErr.Error())
+				}
+				if needsUser {
 					st.Status = state.Error
-					st.LastError = startErr
-					st.Hint = "run `agy remote-control start` by hand to see what it needs (sign-in, permissions)"
+					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions)"
 				}
 				st.NextRetryAt = time.Now().Add(wait)
 			})
@@ -75,19 +113,31 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 	}
 }
 
-func (s *Supervisor) agyStart(ctx context.Context, in config.Instance) string {
+// AgyStartArgs is the `agy` command line used to start the daemon.
+func AgyStartArgs(in config.Instance) []string { return agyStartArgs(in) }
+
+func agyStartArgs(in config.Instance) []string {
 	args := []string{"remote-control", "start", "--name", in.Name}
 	if in.LoginScoped {
 		args = append(args, "--session")
 	}
+	return args
+}
+
+func (s *Supervisor) agyStart(ctx context.Context, in config.Instance) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, s.agyPath, args...).CombinedOutput()
-	s.logf("%s: agy %s: %s", in.Name, strings.Join(args, " "), strings.TrimSpace(string(out)))
-	if err != nil {
-		return strings.TrimSpace(err.Error() + ": " + string(out))
+	out, err := exec.CommandContext(cctx, s.agyPath, agyStartArgs(in)...).CombinedOutput()
+	text := strings.TrimSpace(string(out))
+	s.logf("%s: agy %s: %s", in.Name, strings.Join(agyStartArgs(in), " "), text)
+	return text, err
+}
+
+func errString(err error) string {
+	if err == nil {
+		return ""
 	}
-	return ""
+	return err.Error()
 }
 
 func firstNonEmpty(a ...string) string {
