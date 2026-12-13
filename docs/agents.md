@@ -77,6 +77,19 @@ runs `agy remote-control start --name <name>` when it is not running.
      login_scoped: true   # optional
    ```
 
+Notes from testing (Windows, agy 1.5):
+
+- Remote control depends on the account. A personal Google account worked;
+  a Google Workspace account answered "Remote control is not enabled for your
+  account" (an administrator has to allow it). Run `agy`, type
+  `/remote-control`, and agy tells you why it cannot connect.
+- Use the same Google account in agy and in the browser where you open
+  antigravity.google.com.
+- Without administrator rights, agy registers the daemon to start at log-in
+  instead of at boot. On Windows `agy remote-control status` may not report
+  the daemon state at all; AI Desk Keeper then shows it as running and you can
+  confirm it in the antigravity.google.com list.
+
 ## Not supported yet
 
 | Agent | Why |

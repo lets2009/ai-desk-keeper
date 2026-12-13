@@ -56,13 +56,20 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			logLine("%s", line)
 			lastLogged = line
 		}
-		if err == nil && agyRunning(status) {
+		if err == nil && (agyRunning(status) || status == "") {
+			// No "Daemon status:" line at all (seen on Windows, where agy
+			// cannot read its task status): not an error, so do not keep
+			// starting it; the vendor's list shows whether it is online.
+			unknown := status == ""
 			bo.reset()
 			failedStarts = 0
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
 				st.Status = state.Running
 				st.LastError, st.Hint = "", ""
+				if unknown {
+					st.Hint = "agy does not report the daemon status here; check https://antigravity.google.com to see whether it is online"
+				}
 				st.CheckedAt = time.Now()
 				st.NextRetryAt = time.Time{}
 			})

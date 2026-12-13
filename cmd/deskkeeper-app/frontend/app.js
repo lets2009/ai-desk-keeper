@@ -84,7 +84,8 @@ const HINTS_JA = [
   [/create the folder or fix `dir`.*/, "フォルダが見つかりません。フォルダを作るか、設定でフォルダを選び直してください"],
   [/install the CLI or set its path.*/, "CLI が見つかりません。インストールするか、「設定」→「場所を指定…」で実行ファイルを選んでください"],
   [/copilot instances are not supported on Windows yet|use macOS or Linux for copilot.*/, "Windows ではまだ Copilot を使えません"],
-  [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。「ターミナルで直す」で開く窓に、agy が求めていること（ログイン・許可など）が出ます。重複して起動しないよう、自動での起動は止めています（直したら「停止」→「開始」）"],
+  [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。アカウントによっては遠隔操作が使えません（Google Workspace は管理者の許可が必要）。ターミナルで agy を開き /remote-control と打つと理由が出ます。重複して起動しないよう、自動での起動は止めています（直したら「停止」→「開始」）"],
+  [/^agy does not report the daemon status here.*/, "agy が常駐の状態を返さないため、動いているかは https://antigravity.google.com の一覧で確かめてください（agy と同じ Google アカウントで開く）"],
   [/^daemon status: not registered$/, "agy の常駐がまだ登録されていません（登録を試しています）"],
   [/^daemon status: not running$/, "agy の常駐が止まっています（起動を試しています）"],
   [/run `agy remote-control start` by hand.*/, "ターミナルで agy remote-control start を実行して、必要な操作を確かめてください"],
@@ -126,7 +127,8 @@ function render() {
     if (i.restarts) parts.push(JA ? `再起動 ${i.restarts} 回` : `${i.restarts} ${t("restarts")}`);
     if (i.retryIn) parts.push(t("retry", JA ? i.retryIn.replace(/(\d+)h/, "$1時間").replace(/(\d+)m/, "$1分").replace(/(\d+)s/, "$1秒") : i.retryIn));
     const problem = (i.status === "error" || i.status === "backoff") && (i.hint || i.lastError)
-      ? `<div class="problem"><b>!</b> ${esc(hintText(i.hint) || i.lastError)}</div>` : "";
+      ? `<div class="problem"><b>!</b> ${esc(hintText(i.hint) || i.lastError)}</div>`
+      : (i.status === "running" && i.hint ? `<div class="dir">${esc(hintText(i.hint))}</div>` : "");
     const btn = (k, act, extra = "") => `<button class="small ${extra}" data-act="${act}" data-name="${esc(i.name)}" ${ro ? "disabled" : ""}>${t(k)}</button>`;
     return `<div class="card">
       <div class="top"><span class="dot ${cls}"></span><span class="name">${esc(i.name)}</span>
