@@ -83,6 +83,9 @@ Notes from testing (Windows, agy 1.5):
   a Google Workspace account answered "Remote control is not enabled for your
   account" (an administrator has to allow it). Run `agy`, type
   `/remote-control`, and agy tells you why it cannot connect.
+- agy's daemon is one per computer and has no folder setting. A remote
+  conversation starts in your home folder with no workspace; tell the agent
+  which folder to work in at the start (for example "work in D:\\projects\\app").
 - Use the same Google account in agy and in the browser where you open
   antigravity.google.com.
 - Without administrator rights, agy registers the daemon to start at log-in

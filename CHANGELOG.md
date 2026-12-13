@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- agy: explain that remote conversations start in the home folder and the
+  working folder should be named at the start (app note and docs).
+
 ## 0.2.0
 
 - **Renamed from Machiuke AI to AI Desk Keeper.** The command is now

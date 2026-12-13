@@ -35,8 +35,8 @@ const T = {
                 "macOS・Linux のみ。このフォルダで一度 copilot を開いて「Yes, and remember」を選び、/environments で「Accept remote connections」と「Allow creating new sessions」を On にしてください。"],
   pickCli: ["Choose location…", "場所を指定…"],
   cliMissing: ["%s was not found on this computer. Install it, or choose where its executable is.", "このパソコンで %s が見つかりません。インストールするか、実行ファイルの場所を指定してください。"],
-  noteAgy: ["agy runs its own background service; AI Desk Keeper starts it when it is not running.",
-            "agy は自分で常駐します。止まっていれば AI Desk Keeper が起動します。"],
+  noteAgy: ["agy runs one background service per computer (no folder). Remote sessions start in your home folder: tell the agent which folder to work in at the start of the conversation.",
+            "agy の常駐はパソコンに 1 つで、フォルダの指定はありません。遠隔の会話はホームフォルダで始まるので、会話の最初に「D:\\ai-syain で作業して」のように作業するフォルダを伝えてください。"],
 };
 const t = (k, ...a) => { let s = (T[k] || [k, k])[JA ? 1 : 0]; a.forEach(v => { s = s.replace("%s", v); }); return s; };
 

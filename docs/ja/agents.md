@@ -62,6 +62,7 @@ agy は自分で遠隔操作の常駐を持っています。deskkeeper は 1 �
 試してみて分かったこと（Windows・agy 1.5）：
 
 - 遠隔操作が使えるかはアカウントによります。個人の Google アカウントでは使えましたが、Google Workspace のアカウントでは「Remote control is not enabled for your account」と出ました（管理者の許可が必要）。`agy` を開いて `/remote-control` と打つと、使えない理由が表示されます。
+- agy の常駐はパソコンに 1 つで、フォルダの指定はありません。遠隔の会話はホームフォルダで始まり、ワークスペースも決まっていません。会話の最初に「D:\\ai-syain で作業して」のように、作業するフォルダを伝えてください。
 - agy と、antigravity.google.com を開くブラウザでは、同じ Google アカウントを使ってください。
 - 管理者の権限がないと、agy は常駐を「パソコン起動時」ではなく「ログイン時」に動く形で登録します。Windows では `agy remote-control status` が常駐の状態を返さないことがあります。その場合、AI Desk Keeper は「動作中」と表示するので、antigravity.google.com の一覧で確かめてください。
 
