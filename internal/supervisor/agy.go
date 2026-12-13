@@ -66,6 +66,16 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				st.CheckedAt = time.Now()
 				st.NextRetryAt = time.Time{}
 			})
+		} else if failedStarts >= 2 {
+			// agy said it started but never reported running. Starting it
+			// again could pile up daemons; only keep watching until the user
+			// fixes it (Fix in terminal) or presses Stop/Start.
+			wait = maxBackoff
+			s.store.Update(in.Name, func(st *state.Instance) {
+				st.Status = state.Error
+				st.CheckedAt = time.Now()
+				st.NextRetryAt = time.Now().Add(wait)
+			})
 		} else {
 			out, startErr := s.agyStart(ctx, in)
 			logLine("agy %s -> %s", strings.Join(agyStartArgs(in), " "), firstNonEmpty(out, errString(startErr), "(no output)"))
@@ -99,7 +109,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				}
 				if needsUser {
 					st.Status = state.Error
-					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions)"
+					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions). AI Desk Keeper no longer starts it by itself; press Stop then Start to try again"
 				}
 				st.NextRetryAt = time.Now().Add(wait)
 			})

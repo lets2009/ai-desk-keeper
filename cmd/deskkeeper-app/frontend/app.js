@@ -84,7 +84,7 @@ const HINTS_JA = [
   [/create the folder or fix `dir`.*/, "フォルダが見つかりません。フォルダを作るか、設定でフォルダを選び直してください"],
   [/install the CLI or set its path.*/, "CLI が見つかりません。インストールするか、「設定」→「場所を指定…」で実行ファイルを選んでください"],
   [/copilot instances are not supported on Windows yet|use macOS or Linux for copilot.*/, "Windows ではまだ Copilot を使えません"],
-  [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。「ターミナルで直す」で開く窓に、agy が求めていること（ログイン・許可など）が出ます"],
+  [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。「ターミナルで直す」で開く窓に、agy が求めていること（ログイン・許可など）が出ます。重複して起動しないよう、自動での起動は止めています（直したら「停止」→「開始」）"],
   [/^daemon status: not registered$/, "agy の常駐がまだ登録されていません（登録を試しています）"],
   [/^daemon status: not running$/, "agy の常駐が止まっています（起動を試しています）"],
   [/run `agy remote-control start` by hand.*/, "ターミナルで agy remote-control start を実行して、必要な操作を確かめてください"],
