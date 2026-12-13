@@ -19,9 +19,10 @@ deskkeeper はプロセスを見張るだけの道具です。
 
 Anthropic・GitHub・Google ほか、どの AI 提供元とも関係はありません。
 
-> **状況：初期版（v0.2）。デスクトップアプリは v0.2 からです。** macOS と Ubuntu 24.04 で Claude Code を使って確認済みです。
-> Windows 版は自動テストは通っていますが、実機ではまだ試していません。
-> Copilot CLI と agy への対応は試験的です。不具合の報告を歓迎します。
+> **状況：初期版（v0.2）。デスクトップアプリは v0.2 からです。**
+> Claude Code：Windows 11・macOS・Ubuntu 24.04 で確認済み。
+> agy（Antigravity）：Windows 11 で確認済み。ほかは試験的。
+> Copilot CLI：試験的。不具合の報告を歓迎します。
 
 ## デスクトップアプリ
 

@@ -16,10 +16,10 @@ binary, restarts it when it exits, and tells you what is wrong.
 
 Not affiliated with Anthropic, GitHub, Google or any other vendor.
 
-> **Status: early (v0.2).** Tested on macOS and Ubuntu 24.04 with Claude Code.
-> Windows builds pass CI but have not been tried on a real machine yet.
-> The desktop app is new in v0.2.
-> Copilot CLI and agy support is experimental. Reports are welcome.
+> **Status: early (v0.2).** The desktop app is new in v0.2.
+> Claude Code: tested on Windows 11, macOS and Ubuntu 24.04.
+> agy (Antigravity): tested on Windows 11; experimental elsewhere.
+> Copilot CLI: experimental. Reports are welcome.
 
 ## Desktop app
 

@@ -14,6 +14,15 @@
 - Packages: macOS .dmg (universal), Windows installer (per-user, no admin) and .zip, Linux .deb and .tar.gz.
 - Supervisor can now start and stop hosts one by one (shared by the app and
   `deskkeeper run`).
+- The app shows when an agent CLI is missing and lets you choose its
+  executable; save errors and common problems are shown in Japanese or
+  English.
+- "Must be logged in" and similar errors are treated as needing your action
+  (slow retries, clear hint) instead of a fast restart loop.
+- agy: logs its answers; stops calling `start` after repeated failures (no
+  piled-up daemons); on Windows, where `agy remote-control status` can be
+  wrong, trusts agy's own "daemon started". Docs note that remote control
+  depends on the Google account (Workspace accounts may need admin approval).
 - Japanese translations of all docs (`docs/ja/`).
 
 ## 0.1.1 (as Machiuke AI)
