@@ -36,6 +36,7 @@ func AgyStatus(ctx context.Context, bin string) (status, raw string, err error) 
 func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 	bo := newBackoff()
 	failedStarts := 0
+	trustStart := false // agy said "daemon started" but its status is unreliable (Windows)
 	lastLogged := ""
 	logLine := func(format string, a ...any) {
 		w, err := openLog(s.stateDir, in.Name)
@@ -56,18 +57,18 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			logLine("%s", line)
 			lastLogged = line
 		}
-		if err == nil && (agyRunning(status) || status == "") {
+		if err == nil && (agyRunning(status) || status == "" || (trustStart && status != "not running")) {
 			// No "Daemon status:" line at all (seen on Windows, where agy
 			// cannot read its task status): not an error, so do not keep
 			// starting it; the vendor's list shows whether it is online.
-			unknown := status == ""
+			unknown := status == "" || !agyRunning(status)
 			bo.reset()
 			failedStarts = 0
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
 				st.Status = state.Running
 				st.LastError, st.Hint = "", ""
-				if unknown {
+				if unknown || trustStart {
 					st.Hint = "agy does not report the daemon status here; check https://antigravity.google.com to see whether it is online"
 				}
 				st.CheckedAt = time.Now()
@@ -94,6 +95,14 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			case <-time.After(3 * time.Second):
 			}
 			status2, raw2, err2 := AgyStatus(ctx, s.agyPath)
+			if startErr == nil && strings.Contains(strings.ToLower(out), "daemon started") && !agyRunning(status2) {
+				// On Windows the status seen from a non-elevated process can
+				// stay "not registered" although the daemon is online. Trust
+				// agy's own "started" and stop starting it again.
+				trustStart = true
+				logLine("agy reported the daemon as started; its status (%s) is not trusted on this machine", firstNonEmpty(status2, "none"))
+				continue
+			}
 			if err2 == nil && agyRunning(status2) {
 				logLine("status: running")
 				lastLogged = "status: running"

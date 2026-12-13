@@ -85,7 +85,7 @@ const HINTS_JA = [
   [/install the CLI or set its path.*/, "CLI が見つかりません。インストールするか、「設定」→「場所を指定…」で実行ファイルを選んでください"],
   [/copilot instances are not supported on Windows yet|use macOS or Linux for copilot.*/, "Windows ではまだ Copilot を使えません"],
   [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。アカウントによっては遠隔操作が使えません（Google Workspace は管理者の許可が必要）。ターミナルで agy を開き /remote-control と打つと理由が出ます。重複して起動しないよう、自動での起動は止めています（直したら「停止」→「開始」）"],
-  [/^agy does not report the daemon status here.*/, "agy が常駐の状態を返さないため、動いているかは https://antigravity.google.com の一覧で確かめてください（agy と同じ Google アカウントで開く）"],
+  [/^agy does not report the daemon status here.*/, "agy が常駐の状態を正しく返さないため（Windows など）、動いているかは https://antigravity.google.com の一覧で確かめてください（agy と同じ Google アカウントで開く）"],
   [/^daemon status: not registered$/, "agy の常駐がまだ登録されていません（登録を試しています）"],
   [/^daemon status: not running$/, "agy の常駐が止まっています（起動を試しています）"],
   [/run `agy remote-control start` by hand.*/, "ターミナルで agy remote-control start を実行して、必要な操作を確かめてください"],
