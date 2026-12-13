@@ -56,7 +56,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			logLine("%s", line)
 			lastLogged = line
 		}
-		if err == nil && status == "running" {
+		if err == nil && agyRunning(status) {
 			bo.reset()
 			failedStarts = 0
 			s.store.Update(in.Name, func(st *state.Instance) {
@@ -77,7 +77,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			case <-time.After(3 * time.Second):
 			}
 			status2, raw2, err2 := AgyStatus(ctx, s.agyPath)
-			if err2 == nil && status2 == "running" {
+			if err2 == nil && agyRunning(status2) {
 				logLine("status: running")
 				lastLogged = "status: running"
 				continue
@@ -147,4 +147,12 @@ func firstNonEmpty(a ...string) string {
 		}
 	}
 	return ""
+}
+
+// AgyRunning reports whether `agy remote-control status` says the daemon
+// runs ("running", or "running" followed by details).
+func AgyRunning(status string) bool { return agyRunning(status) }
+
+func agyRunning(status string) bool {
+	return status == "running" || strings.HasPrefix(status, "running ") || strings.HasPrefix(status, "running(")
 }

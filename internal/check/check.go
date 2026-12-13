@@ -109,7 +109,7 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 			switch {
 			case err != nil && status == "":
 				bad("`agy remote-control status` failed: %v %s", err, raw)
-			case status == "running":
+			case supervisor.AgyRunning(status):
 				ok("remote-control daemon: running")
 			default:
 				note("remote-control daemon: %s (deskkeeper run will start it)", status)
