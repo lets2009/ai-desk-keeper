@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Windows: an old copy no longer starts next to this one.** After the
+  rename, AI Desk Keeper (or Machiuke AI) left on the PC started at every
+  logon as well. Both served the same folders, so one kept failing with
+  "This folder is already served by a terminal `claude remote-control`", and
+  quitting one left the other running. The installer now stops the old app,
+  removes its logon entry, runs its uninstaller (or removes its folder,
+  Start menu shortcut and uninstall entry), and keeps its settings and logs.
+  The app itself also stops an old copy and removes its logon entry when it
+  starts, in case the exe was replaced without the installer.
+- **Windows: quitting takes seconds, not ten.** The app has no console, so
+  Ctrl-Break could never reach the hosts and every stop waited 10 seconds
+  before killing them. When Ctrl-Break cannot be sent the hosts (and their
+  `claude`/`grok` children) are now killed at once; when it can (the
+  `remotekeeper run` command) they get 3 seconds to stop by themselves.
+
 ## 0.3.2
 
 - **One-click fixes.** When a host needs you, its red problem box now has

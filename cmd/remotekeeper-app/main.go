@@ -39,6 +39,7 @@ func main() {
 	} else if err != nil {
 		logger.Printf("could not copy old settings: %v", err)
 	}
+	removeLegacyApps(logger)
 	svc := newAppService(config.DefaultPath(), config.StateDir(), logger)
 
 	var window *application.WebviewWindow

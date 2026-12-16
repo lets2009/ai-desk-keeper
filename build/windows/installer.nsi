@@ -61,9 +61,43 @@ LangString Running ${LANG_ENGLISH} "AI Remote Keeper is running. It will be clos
   Sleep 500
 !macroend
 
+; Older names of this app (from the git history of this file):
+;   AI Desk Keeper: AIDeskKeeper.exe + deskkeeper.exe, uninstall key AIDeskKeeper, Run value ai-desk-keeper
+;   Machiuke AI:    MachiukeAI.exe + machiuke.exe,    uninstall key MachiukeAI,   Run value machiuke-ai
+; A left-over old app starts at logon next to this one (different single-instance
+; ID) and fights over the same folders, so remove it. Its settings and logs
+; (%LOCALAPPDATA%\deskkeeper, %APPDATA%\deskkeeper, ...) stay: the app copies them.
+Var OldDir
+
+!macro RemoveLegacy NAME EXE CLI KEY RUNV
+  nsExec::Exec 'taskkill /IM "${EXE}" /T'
+  Sleep 1500
+  nsExec::Exec 'taskkill /IM "${EXE}" /T /F'
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${RUNV}"
+  ReadRegStr $OldDir HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEY}" "InstallLocation"
+  StrCmp $OldDir "" 0 +2
+    StrCpy $OldDir "$LOCALAPPDATA\Programs\${NAME}"
+  StrCmp $OldDir $INSTDIR legacy_links_${KEY}
+  IfFileExists "$OldDir\Uninstall.exe" 0 legacy_manual_${KEY}
+    ; _?= runs the old uninstaller in place and waits for it.
+    ExecWait '"$OldDir\Uninstall.exe" /S _?=$OldDir'
+    Delete "$OldDir\Uninstall.exe"
+  legacy_manual_${KEY}:
+  Delete "$OldDir\${EXE}"
+  Delete "$OldDir\${CLI}"
+  Delete "$OldDir\appicon.ico"
+  RMDir "$OldDir"
+  legacy_links_${KEY}:
+  Delete "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$DESKTOP\${NAME}.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEY}"
+!macroend
+
 Section "!$(SecApp)" SecMain
   SectionIn RO
   !insertmacro StopApp
+  !insertmacro RemoveLegacy "AI Desk Keeper" "AIDeskKeeper.exe" "deskkeeper.exe" "AIDeskKeeper" "ai-desk-keeper"
+  !insertmacro RemoveLegacy "Machiuke AI" "MachiukeAI.exe" "machiuke.exe" "MachiukeAI" "machiuke-ai"
   SetOutPath "$INSTDIR"
   File "${SRC}\${APPEXE}"
   File "${SRC}\remotekeeper.exe"

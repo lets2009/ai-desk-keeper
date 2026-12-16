@@ -22,20 +22,22 @@ func Setup(cmd *exec.Cmd) {
 	}
 }
 
-// Stop sends Ctrl-Break to the child's group, then kills the process tree.
+// Stop sends Ctrl-Break to the child's group and gives it ctrlBreakGrace,
+// then kills the process tree. Only a console program (the CLI) can send
+// Ctrl-Break; the GUI app has no console, so it kills at once instead of
+// waiting for nothing.
 func Stop(pid int, waitErr <-chan error) {
-	_ = windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(pid))
-	select {
-	case <-waitErr:
-		return
-	case <-time.After(10 * time.Second):
-	}
-	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
-	select {
-	case <-waitErr:
-	case <-time.After(10 * time.Second):
-	}
+	politeStop(
+		func() error { return windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(pid)) },
+		func() {
+			cmd := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
+			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+			_ = cmd.Run()
+		},
+		waitErr, ctrlBreakGrace, 10*time.Second)
 }
+
+const ctrlBreakGrace = 3 * time.Second
 
 // Alive reports whether a process with this pid is still running.
 func Alive(pid int) bool {
