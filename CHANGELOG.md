@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Renamed from AI Desk Keeper to AI Remote Keeper.** The command is now
   `remotekeeper` (was `deskkeeper`), the app is `AI Remote Keeper`, and the
