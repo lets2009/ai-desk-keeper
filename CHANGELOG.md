@@ -12,6 +12,7 @@
 - Claude: a host that stays unconnected for 15 minutes is restarted.
 - A missing CLI no longer stops an instance: it keeps looking and starts
   when the CLI appears.
+- agy 1.3 and later: its "Daemon state = running" answer is understood.
 - Problems only you can fix (sign-in, trust, pairing) show one desktop
   notification; retries go on slowly meanwhile.
 

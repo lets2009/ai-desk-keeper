@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,5 +56,18 @@ func TestAgyTrustsStartedWhenStatusIsUnreliable(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(dir, "starts"))
 	if n := len(b) / len("started\n"); n != 1 {
 		t.Fatalf("agy start ran %d times, want 1", n)
+	}
+}
+
+func TestAgyStatusFormats(t *testing.T) {
+	for out, want := range map[string]string{
+		"Daemon status: running\nInstance name: a":                                 "running",
+		"Daemon state = running\nDaemon pid = 785\nDaemon state = active\nLogs: x": "running",
+		"Daemon state = not running":                                               "not running",
+	} {
+		m := agyStatusRe.FindStringSubmatch(out)
+		if m == nil || strings.ToLower(strings.TrimSpace(m[1])) != want {
+			t.Errorf("%q -> %v, want %q", out, m, want)
+		}
 	}
 }

@@ -14,7 +14,9 @@ import (
 
 const agyPollInterval = time.Minute
 
-var agyStatusRe = regexp.MustCompile(`(?i)daemon status:\s*(.+)`)
+// agy prints "Daemon status: running" (older) or "Daemon state = running"
+// (1.3 and later).
+var agyStatusRe = regexp.MustCompile(`(?i)daemon (?:status:|state\s*=)\s*(.+)`)
 
 // AgyStatus runs `agy remote-control status` and returns the daemon status
 // text (e.g. "running", "not running") plus the raw output.
