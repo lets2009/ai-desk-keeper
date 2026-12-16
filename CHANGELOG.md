@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Renamed from AI Desk Keeper to AI Remote Keeper.** The command is now
+  `remotekeeper` (was `deskkeeper`), the app is `AI Remote Keeper`, and the
+  repository is `lets2009/ai-remote-keeper`. Settings are copied from
+  `~/.config/deskkeeper` (or `machiuke`) on first start. Reinstall the
+  background service with `remotekeeper service install`.
+- **Codex CLI support** (`agent: codex`): keeps `codex remote-control` connected
+  (pair once from the ChatGPT desktop app).
+- **Grok Build support, experimental** (`agent: grok`): keeps
+  `grok agent leader` running; sign in once with `grok login`.
+- CLIs that are not on PATH are also looked for in usual install folders.
+
 - agy: explain that remote conversations start in the home folder and the
   working folder should be named at the start (app note and docs).
 

@@ -1,4 +1,4 @@
-// Package state records what the supervisor is doing so `deskkeeper status`
+// Package state records what the supervisor is doing so `remotekeeper status`
 // (a separate process) can show it.
 package state
 

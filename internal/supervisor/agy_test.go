@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 // A stand-in for agy on Windows: start says the daemon started, but status

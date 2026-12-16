@@ -5,12 +5,12 @@ package supervisor
 import (
 	"context"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 // copilotOnce: Copilot CLI needs a pseudo-terminal (ConPTY) on Windows,
-// which deskkeeper does not support yet.
+// which remotekeeper does not support yet.
 func (s *Supervisor) copilotOnce(ctx context.Context, in config.Instance) bool {
 	s.store.Update(in.Name, func(st *state.Instance) {
 		st.Agent, st.Dir = in.Agent, in.Dir

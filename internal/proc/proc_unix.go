@@ -46,7 +46,7 @@ func Lock(path string) (func(), error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
-		return nil, fmt.Errorf("another `deskkeeper run` is already running (lock %s)", path)
+		return nil, fmt.Errorf("another `remotekeeper run` is already running (lock %s)", path)
 	}
 	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }

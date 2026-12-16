@@ -2,12 +2,12 @@
 
 [日本語](ja/configuration.md)
 
-`deskkeeper` reads one YAML file. Create a sample with `deskkeeper init`.
+`remotekeeper` reads one YAML file. Create a sample with `remotekeeper init`.
 
 | OS | Default path |
 |---|---|
-| Linux / macOS | `~/.config/deskkeeper/config.yaml` (`$XDG_CONFIG_HOME/deskkeeper/config.yaml`) |
-| Windows | `%AppData%\deskkeeper\config.yaml` |
+| Linux / macOS | `~/.config/remotekeeper/config.yaml` (`$XDG_CONFIG_HOME/remotekeeper/config.yaml`) |
+| Windows | `%AppData%\remotekeeper\config.yaml` |
 
 Every command accepts `--config <path>` to use another file.
 Unknown keys are rejected, so typos are reported instead of ignored.
@@ -71,7 +71,7 @@ Makes sure the `agy remote-control` daemon is running.
 | `login_scoped` | bool | `false` | start with `--session` (stops at logout instead of starting at boot) |
 
 Rule: at most one enabled agy instance. `dir`, `capacity` and other Claude
-keys are not allowed. deskkeeper never stops the agy daemon; use
+keys are not allowed. remotekeeper never stops the agy daemon; use
 `agy remote-control stop` for that.
 
 ## Example
@@ -109,12 +109,12 @@ instances:
 
 | OS | Path |
 |---|---|
-| Linux / macOS | `~/.local/state/deskkeeper/` (`$XDG_STATE_HOME/deskkeeper/`) |
-| Windows | `%LocalAppData%\deskkeeper\` |
+| Linux / macOS | `~/.local/state/remotekeeper/` (`$XDG_STATE_HOME/remotekeeper/`) |
+| Windows | `%LocalAppData%\remotekeeper\` |
 
-- `state.json` — what `deskkeeper status` shows
+- `state.json` — what `remotekeeper status` shows
 - `logs/<name>.log` — cleaned output of each instance (rotated to `.log.1` at 10 MB)
-- `supervisor.lock` — prevents two `deskkeeper run` at once
+- `supervisor.lock` — prevents two `remotekeeper run` at once
 
 ## Restart behaviour
 

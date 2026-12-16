@@ -7,7 +7,7 @@ const JA = (navigator.language || "").toLowerCase().startsWith("ja");
 const T = {
   add: ["＋ Add folder", "＋ フォルダを追加"],
   emptyTitle: ["No folders yet", "まだフォルダがありません"],
-  emptyText: ["Add a project folder and choose an AI. AI Desk Keeper keeps it ready so you can use it from your phone or browser.",
+  emptyText: ["Add a project folder and choose an AI. AI Remote Keeper keeps it ready so you can use it from your phone or browser.",
               "プロジェクトのフォルダを追加して、AI を選んでください。スマホやブラウザからいつでも使えるように待ち受けを続けます。"],
   autostart: ["Start at login", "パソコンの起動時に開始"],
   check: ["Check setup", "準備を点検"],
@@ -26,8 +26,8 @@ const T = {
   checkTitle: ["Setup check", "準備の点検"], checking: ["Checking…", "点検中…"],
   logsTitle: ["Logs: %s", "ログ：%s"], noLogs: ["No logs yet.", "まだログがありません。"],
   sessions: ["sessions", "セッション"], restarts: ["restarts", "再起動"], retry: ["retry in %s", "%s 後に再試行"],
-  readOnly: ["Another deskkeeper is running (for example the command-line service). This window only shows its status. Stop it to manage hosts here.",
-             "別の deskkeeper（コマンド版の常駐など）が動いています。この画面では状態を見るだけです。ここで操作するには、そちらを止めてください。"],
+  readOnly: ["Another remotekeeper is running (for example the command-line service). This window only shows its status. Stop it to manage hosts here.",
+             "別の remotekeeper（コマンド版の常駐など）が動いています。この画面では状態を見るだけです。ここで操作するには、そちらを止めてください。"],
   loadError: ["Could not read the configuration: %s", "設定ファイルを読めませんでした：%s"],
   noteClaude: ["Before the first start, open Claude Code once in this folder (use “Fix in terminal”), sign in and trust the folder.",
                "初めて使う前に、このフォルダで一度 Claude Code を開き（「ターミナルで直す」）、ログインとフォルダの信頼を済ませてください。"],
@@ -37,6 +37,10 @@ const T = {
   cliMissing: ["%s was not found on this computer. Install it, or choose where its executable is.", "このパソコンで %s が見つかりません。インストールするか、実行ファイルの場所を指定してください。"],
   noteAgy: ["agy runs one background service per computer (no folder). Remote sessions start in your home folder: tell the agent which folder to work in at the start of the conversation.",
             "agy の常駐はパソコンに 1 つで、フォルダの指定はありません。遠隔の会話はホームフォルダで始まるので、会話の最初に「D:\\ai-syain で作業して」のように作業するフォルダを伝えてください。"],
+  noteCodex: ["Codex runs one background service per computer (no folder). Pair your phone once from the ChatGPT desktop app (Codex); after that it stays connected. Do not keep the desktop app open at the same time.",
+              "Codex の常駐はパソコンに 1 つで、フォルダの指定はありません。スマホとの最初のペアリングだけ ChatGPT デスクトップアプリ（Codex）で行ってください。以後は常駐だけで繋がります。デスクトップアプリは同時に開かないでください。"],
+  noteGrok: ["Experimental. Keeps Grok Build's background service connected to grok.com. Sign in once with “Fix in terminal” (grok login). One per computer.",
+             "試験的な機能です。Grok Build の常駐を grok.com につないだままにします。初回は「ターミナルで直す」で grok login を済ませてください。パソコンに 1 つだけ。"],
 };
 const t = (k, ...a) => { let s = (T[k] || [k, k])[JA ? 1 : 0]; a.forEach(v => { s = s.replace("%s", v); }); return s; };
 
@@ -46,7 +50,7 @@ const STATUS = {
   backoff: ["Restarting soon", "まもなく再起動", "warn"], error: ["Needs attention", "要対応", "bad"],
   stopped: ["Stopped", "停止中", ""], disabled: ["Stopped", "停止中", ""], unknown: ["Unknown", "不明", ""],
 };
-const AGENTS = { claude: "Claude Code", copilot: "Copilot CLI", agy: "agy" };
+const AGENTS = { claude: "Claude Code", copilot: "Copilot CLI", agy: "agy", codex: "Codex", grok: "Grok" };
 
 // Hints come from Go in English; show Japanese for the common ones.
 const HINTS_JA = [
@@ -68,12 +72,12 @@ const HINTS_JA = [
   [/^signed in through GitHub CLI.*/, "GitHub CLI（gh）でログイン済み"],
   [/^sign-in not confirmed.*/, "ログインを確認できませんでした。求められたら copilot login を実行してください"],
   [/^remote-control daemon: running$/, "遠隔操作の常駐：動作中"],
-  [/^remote-control daemon: (.+) \(deskkeeper run will start it\)$/, "遠隔操作の常駐：$1（AI Desk Keeper が起動します）"],
+  [/^remote-control daemon: (.+) \(remotekeeper run will start it\)$/, "遠隔操作の常駐：$1（AI Remote Keeper が起動します）"],
   [/^`(\w+)` not found in PATH.*/, "$1 が見つかりません。インストールするか、「場所を指定…」で実行ファイルを選んでください"],
   [/^duplicate instance name "(.+)"$/, "「$1」という名前はもう使われています。別の名前にしてください"],
   [/^(.+) and (.+) use the same dir (.+) \(one Remote Control host per folder\)$/, "$3 はもう「$1」で使っています。1 つのフォルダに待ち受けは 1 つだけです"],
   [/^instance \d+: invalid name .*/, "名前は英数字と . _ - だけで付けてください"],
-  [/^only one (agy|copilot) instance is supported.*/, "$1 の待ち受けは 1 台に 1 つだけです"],
+  [/^only one (agy|copilot|codex|grok) instance is supported.*/, "$1 の待ち受けは 1 台に 1 つだけです"],
   [/run `claude` once in (.+) and accept the workspace trust dialog/, "$1 で一度 Claude Code を開き、フォルダを信頼してください（「ターミナルで直す」）"],
   [/sign in to Claude Code.*/, "Claude Code にログインしていません。「ターミナルで直す」を押し、開いた窓で /login してください"],
   [/another Remote Control host is already registered for this folder/, "このフォルダには別の待ち受けがすでに登録されています"],
@@ -85,6 +89,8 @@ const HINTS_JA = [
   [/install the CLI or set its path.*/, "CLI が見つかりません。インストールするか、「設定」→「場所を指定…」で実行ファイルを選んでください"],
   [/copilot instances are not supported on Windows yet|use macOS or Linux for copilot.*/, "Windows ではまだ Copilot を使えません"],
   [/^agy did not start its remote-control daemon.*/, "agy の遠隔操作の常駐が動き出しません。アカウントによっては遠隔操作が使えません（Google Workspace は管理者の許可が必要）。ターミナルで agy を開き /remote-control と打つと理由が出ます。重複して起動しないよう、自動での起動は止めています（直したら「停止」→「開始」）"],
+  [/^codex remote-control is not connected.*/, "Codex の遠隔操作につながっていません。最初のペアリングを ChatGPT デスクトップアプリ（Codex）で済ませ、codex login でログインしてください。ログインにはアプリは触れません"],
+  [/^grok is not signed in.*/, "Grok にログインしていないため中継が切れています。「ターミナルで直す」で grok login を実行し、「停止」→「開始」を押してください"],
   [/^agy does not report the daemon status here.*/, "agy が常駐の状態を正しく返さないため（Windows など）、動いているかは https://antigravity.google.com の一覧で確かめてください（agy と同じ Google アカウントで開く）"],
   [/^daemon status: not registered$/, "agy の常駐がまだ登録されていません（登録を試しています）"],
   [/^daemon status: not running$/, "agy の常駐が止まっています（起動を試しています）"],
@@ -163,7 +169,7 @@ $("list").addEventListener("click", async (ev) => {
   refresh();
 });
 
-const CLI_NAMES = { claude: "Claude Code (claude)", copilot: "Copilot CLI (copilot)", agy: "Antigravity CLI (agy)" };
+const CLI_NAMES = { claude: "Claude Code (claude)", copilot: "Copilot CLI (copilot)", agy: "Antigravity CLI (agy)", codex: "Codex CLI (codex)", grok: "Grok Build (grok)" };
 let agentsInfo = [];
 async function refreshAgents() {
   try { agentsInfo = await call("Agents"); } catch (e) { agentsInfo = []; }
@@ -188,11 +194,11 @@ $("pickCli").addEventListener("click", async () => {
 function updateAgentFields() {
   const a = $("agentSel").value;
   showCliState();
-  document.querySelectorAll(".for-dir").forEach(el => el.classList.toggle("hidden", a === "agy"));
+  document.querySelectorAll(".for-dir").forEach(el => el.classList.toggle("hidden", a === "agy" || a === "codex" || a === "grok"));
   document.querySelectorAll(".for-claude").forEach(el => el.classList.toggle("hidden", a !== "claude"));
   document.querySelectorAll(".for-agy").forEach(el => el.classList.toggle("hidden", a !== "agy"));
-  $("dirInput").required = a !== "agy";
-  $("agentNote").textContent = t({ claude: "noteClaude", copilot: "noteCopilot", agy: "noteAgy" }[a]);
+  $("dirInput").required = a === "claude" || a === "copilot";
+  $("agentNote").textContent = t({ claude: "noteClaude", copilot: "noteCopilot", agy: "noteAgy", codex: "noteCodex", grok: "noteGrok" }[a]);
 }
 
 function suggestName(dir) {
@@ -229,7 +235,7 @@ $("editForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = ev.target;
   const inst = {
-    name: f.hostName.value.trim(), agent: f.agent.value, dir: f.agent.value === "agy" ? "" : f.dir.value.trim(),
+    name: f.hostName.value.trim(), agent: f.agent.value, dir: !["claude", "copilot"].includes(f.agent.value) ? "" : f.dir.value.trim(),
     spawn: f.spawn.value, capacity: parseInt(f.capacity.value || "0", 10), permissionMode: f.permissionMode.value,
     loginScoped: f.loginScoped.checked, enabled: editing ? editing.enabled : true,
   };

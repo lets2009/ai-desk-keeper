@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Desk Keeper</title>
+<title>AI Remote Keeper</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo" id="logo">●</span> AI Desk Keeper</div>
+  <div class="brand"><span class="logo" id="logo">●</span> AI Remote Keeper</div>
   <div id="summary" class="summary"></div>
   <button id="add" class="primary" data-i18n="add">＋ Add folder</button>
 </header>
@@ -19,7 +19,7 @@
   <section id="list"></section>
   <section id="empty" class="empty hidden">
     <h2 data-i18n="emptyTitle">No folders yet</h2>
-    <p data-i18n="emptyText">Add a project folder and choose an AI. AI Desk Keeper keeps it ready so you can use it from your phone or browser.</p>
+    <p data-i18n="emptyText">Add a project folder and choose an AI. AI Remote Keeper keeps it ready so you can use it from your phone or browser.</p>
     <button class="primary" id="add2" data-i18n="add">＋ Add folder</button>
   </section>
 </main>
@@ -39,6 +39,8 @@
         <option value="claude">Claude Code</option>
         <option value="copilot">GitHub Copilot CLI</option>
         <option value="agy">Antigravity CLI (agy)</option>
+        <option value="codex">OpenAI Codex CLI</option>
+        <option value="grok">Grok Build (experimental)</option>
       </select>
     </label>
     <div id="cliMissing" class="cli-missing hidden">

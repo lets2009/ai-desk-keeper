@@ -14,11 +14,11 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/lets2009/ai-desk-keeper/internal/check"
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/proc"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
-	"github.com/lets2009/ai-desk-keeper/internal/supervisor"
+	"github.com/lets2009/ai-remote-keeper/internal/check"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/supervisor"
 )
 
 // AppService is called from the window (frontend/app.js).
@@ -267,6 +267,8 @@ func (s *AppService) Agents() []AgentInfo {
 		{config.AgentClaude, cfg.ClaudePath},
 		{config.AgentCopilot, cfg.CopilotPath},
 		{config.AgentAgy, cfg.AgyPath},
+		{config.AgentCodex, cfg.CodexPath},
+		{config.AgentGrok, cfg.GrokPath},
 	} {
 		info := AgentInfo{Agent: a.name, Configured: a.configured}
 		if p, err := supervisor.ResolveBinary(a.configured, a.name); err == nil {
@@ -307,6 +309,10 @@ func (s *AppService) SetAgentPath(agent, path string) error {
 		next.CopilotPath = path
 	case config.AgentAgy:
 		next.AgyPath = path
+	case config.AgentCodex:
+		next.CodexPath = path
+	case config.AgentGrok:
+		next.GrokPath = path
 	default:
 		s.mu.Unlock()
 		return fmt.Errorf("unknown agent %q", agent)
@@ -415,8 +421,8 @@ func (s *AppService) writable() error {
 	defer s.mu.Unlock()
 	if s.mgr == nil {
 		return errors.New(tr(
-			"another deskkeeper (probably the command-line service) is running; stop it to manage hosts here",
-			"別の deskkeeper（コマンド版の常駐など）が動いています。止めるとここで操作できます"))
+			"another remotekeeper (probably the command-line service) is running; stop it to manage hosts here",
+			"別の remotekeeper（コマンド版の常駐など）が動いています。止めるとここで操作できます"))
 	}
 	return nil
 }
@@ -467,6 +473,10 @@ func (s *AppService) Fix(name string) error {
 		configured = cfg.CopilotPath
 	case config.AgentAgy:
 		configured = cfg.AgyPath
+	case config.AgentCodex:
+		configured = cfg.CodexPath
+	case config.AgentGrok:
+		configured = cfg.GrokPath
 	}
 	bin, err := supervisor.ResolveBinary(configured, in.Agent)
 	if err != nil {
@@ -479,6 +489,12 @@ func (s *AppService) Fix(name string) error {
 	if in.Agent == config.AgentAgy {
 		// Run the same start command, so agy can show what it needs.
 		return openTerminal(dir, bin, supervisor.AgyStartArgs(*in)...)
+	}
+	if in.Agent == config.AgentCodex {
+		return openTerminal(dir, bin, supervisor.CodexStartArgs()...)
+	}
+	if in.Agent == config.AgentGrok {
+		return openTerminal(dir, bin, "login")
 	}
 	return openTerminal(dir, bin)
 }

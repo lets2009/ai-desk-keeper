@@ -32,7 +32,7 @@ func fixPath() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	const marker = "__DESKKEEPER_PATH__"
+	const marker = "__REMOTEKEEPER_PATH__"
 	out, err := exec.CommandContext(ctx, shell, "-l", "-i", "-c", "echo "+marker+"$PATH").Output()
 	if err == nil {
 		if i := strings.LastIndex(string(out), marker); i >= 0 {

@@ -1,4 +1,4 @@
-// Package config loads deskkeeper's YAML configuration.
+// Package config loads remotekeeper's YAML configuration.
 package config
 
 import (
@@ -14,14 +14,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Agent kinds supported by deskkeeper.
+// Agent kinds supported by remotekeeper.
 const (
 	AgentClaude  = "claude"  // Claude Code: `claude remote-control`
 	AgentAgy     = "agy"     // Antigravity CLI: `agy remote-control` daemon
 	AgentCopilot = "copilot" // GitHub Copilot CLI kept open with incoming connections on
+	AgentCodex   = "codex"   // OpenAI Codex CLI: `codex remote-control` daemon
+	AgentGrok    = "grok"    // Grok Build: `grok agent leader` (relay to grok.com)
 )
 
-// Instance is one Remote Control host that deskkeeper keeps alive.
+// Instance is one Remote Control host that remotekeeper keeps alive.
 type Instance struct {
 	Name     string `yaml:"name"`
 	Agent    string `yaml:"agent"`
@@ -44,14 +46,16 @@ type Config struct {
 	ClaudePath  string     `yaml:"claude_path,omitempty"`
 	AgyPath     string     `yaml:"agy_path,omitempty"`
 	CopilotPath string     `yaml:"copilot_path,omitempty"`
+	CodexPath   string     `yaml:"codex_path,omitempty"`
+	GrokPath    string     `yaml:"grok_path,omitempty"`
 	Instances   []Instance `yaml:"instances"`
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // DefaultPath returns the config file path:
-// Linux/macOS $XDG_CONFIG_HOME/deskkeeper/config.yaml (default ~/.config),
-// Windows %AppData%\deskkeeper\config.yaml.
+// Linux/macOS $XDG_CONFIG_HOME/remotekeeper/config.yaml (default ~/.config),
+// Windows %AppData%\remotekeeper\config.yaml.
 func DefaultPath() string {
 	base := os.Getenv("XDG_CONFIG_HOME")
 	if base == "" {
@@ -62,12 +66,12 @@ func DefaultPath() string {
 			base = filepath.Join(homeDir(), ".config")
 		}
 	}
-	return filepath.Join(base, "deskkeeper", "config.yaml")
+	return filepath.Join(base, "remotekeeper", "config.yaml")
 }
 
 // StateDir returns where state and logs go:
-// Linux/macOS $XDG_STATE_HOME/deskkeeper (default ~/.local/state),
-// Windows %LocalAppData%\deskkeeper.
+// Linux/macOS $XDG_STATE_HOME/remotekeeper (default ~/.local/state),
+// Windows %LocalAppData%\remotekeeper.
 func StateDir() string {
 	base := os.Getenv("XDG_STATE_HOME")
 	if base == "" {
@@ -78,26 +82,30 @@ func StateDir() string {
 			base = filepath.Join(homeDir(), ".local", "state")
 		}
 	}
-	return filepath.Join(base, "deskkeeper")
+	return filepath.Join(base, "remotekeeper")
 }
 
-// MigrateLegacy copies the configuration of the old name (Machiuke AI,
-// directory "machiuke") to the new location, once, if only the old one
-// exists. State and logs are not copied; they are recreated.
+// MigrateLegacy copies the configuration of an old name (AI Desk Keeper,
+// directory "deskkeeper"; or Machiuke AI, directory "machiuke") to the new
+// location, once, if only the old one exists. State and logs are not
+// copied; they are recreated.
 func MigrateLegacy() (bool, error) {
 	newPath := DefaultPath()
 	if _, err := os.Stat(newPath); err == nil {
 		return false, nil
 	}
-	oldPath := filepath.Join(filepath.Dir(filepath.Dir(newPath)), "machiuke", "config.yaml")
-	b, err := os.ReadFile(oldPath)
-	if err != nil {
-		return false, nil
+	for _, old := range []string{"deskkeeper", "machiuke"} {
+		oldPath := filepath.Join(filepath.Dir(filepath.Dir(newPath)), old, "config.yaml")
+		b, err := os.ReadFile(oldPath)
+		if err != nil {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(newPath), 0o700); err != nil {
+			return false, err
+		}
+		return true, os.WriteFile(newPath, b, 0o600)
 	}
-	if err := os.MkdirAll(filepath.Dir(newPath), 0o700); err != nil {
-		return false, err
-	}
-	return true, os.WriteFile(newPath, b, 0o600)
+	return false, nil
 }
 
 func homeDir() string {
@@ -124,7 +132,7 @@ func Load(path string) (*Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("config not found: %s (create one with `deskkeeper init`)", path)
+			return nil, fmt.Errorf("config not found: %s (create one with `remotekeeper init`)", path)
 		}
 		return nil, err
 	}
@@ -174,7 +182,7 @@ func Save(path string, c *Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	header := "# deskkeeper configuration (also edited by the AI Desk Keeper app)\n"
+	header := "# remotekeeper configuration (also edited by the AI Remote Keeper app)\n"
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, append([]byte(header), b...), 0o600); err != nil {
 		return err
@@ -188,7 +196,7 @@ func (c *Config) normalize(allowEmpty bool) error {
 	}
 	names := map[string]bool{}
 	dirs := map[string]string{}
-	agyCount, copilotCount := 0, 0
+	agyCount, copilotCount, codexCount, grokCount := 0, 0, 0, 0
 	for i := range c.Instances {
 		in := &c.Instances[i]
 		if !nameRe.MatchString(in.Name) {
@@ -250,12 +258,32 @@ func (c *Config) normalize(allowEmpty bool) error {
 			if !in.Disabled {
 				agyCount++
 			}
+		case AgentCodex:
+			if in.Dir != "" || in.Capacity != 0 || in.PermissionMode != "" || len(in.ExtraArgs) > 0 || in.Spawn != "" || in.LoginScoped {
+				return fmt.Errorf("%s: codex instances take only name and disabled", in.Name)
+			}
+			if !in.Disabled {
+				codexCount++
+			}
+		case AgentGrok:
+			if in.Dir != "" || in.Capacity != 0 || in.PermissionMode != "" || in.Spawn != "" || in.LoginScoped {
+				return fmt.Errorf("%s: grok instances take only name, extra_args and disabled", in.Name)
+			}
+			if !in.Disabled {
+				grokCount++
+			}
 		default:
-			return fmt.Errorf("%s: unknown agent %q (claude, copilot or agy)", in.Name, in.Agent)
+			return fmt.Errorf("%s: unknown agent %q (claude, copilot, agy, codex or grok)", in.Name, in.Agent)
 		}
 	}
 	if copilotCount > 1 {
 		return errors.New("only one copilot instance is supported (incoming connections are per machine)")
+	}
+	if codexCount > 1 {
+		return errors.New("only one codex instance is supported (codex runs one daemon per machine)")
+	}
+	if grokCount > 1 {
+		return errors.New("only one grok instance is supported (one leader per machine)")
 	}
 	if agyCount > 1 {
 		return errors.New("only one agy instance is supported (agy runs one daemon per machine)")
@@ -263,11 +291,11 @@ func (c *Config) normalize(allowEmpty bool) error {
 	return nil
 }
 
-// Sample is written by `deskkeeper init`.
-const Sample = `# deskkeeper configuration
-# Each instance is one Remote Control host kept alive by ` + "`deskkeeper run`" + `.
+// Sample is written by `remotekeeper init`.
+const Sample = `# remotekeeper configuration
+# Each instance is one Remote Control host kept alive by ` + "`remotekeeper run`" + `.
 # You operate the sessions from the vendor's own apps (claude.ai/code, the Claude
-# mobile app, Antigravity). deskkeeper never touches your login or tokens.
+# mobile app, Antigravity). remotekeeper never touches your login or tokens.
 
 instances:
   - name: my-laptop            # shown in claude.ai/code
@@ -282,6 +310,12 @@ instances:
   #   dir: ~/projects/example  # run copilot here once: trust the folder ("remember"),
   #                            # then /environments > Incoming connections:
   #                            # Accept remote connections = On, Allow creating new sessions = On
+
+  # - name: my-laptop-codex
+  #   agent: codex             # pair once from the ChatGPT desktop app (Codex), then this keeps it connected
+
+  # - name: my-laptop-grok
+  #   agent: grok              # experimental; run ` + "`grok login`" + ` once first
 
   # - name: my-laptop-agy
   #   agent: agy

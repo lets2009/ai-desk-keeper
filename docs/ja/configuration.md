@@ -2,12 +2,12 @@
 
 [English](../configuration.md)
 
-`deskkeeper` は YAML の設定ファイルを 1 つ読みます。ひな形は `deskkeeper init` で作れます。
+`remotekeeper` は YAML の設定ファイルを 1 つ読みます。ひな形は `remotekeeper init` で作れます。
 
 | OS | 既定の場所 |
 |---|---|
-| Linux・macOS | `~/.config/deskkeeper/config.yaml`（`$XDG_CONFIG_HOME/deskkeeper/config.yaml`） |
-| Windows | `%AppData%\deskkeeper\config.yaml` |
+| Linux・macOS | `~/.config/remotekeeper/config.yaml`（`$XDG_CONFIG_HOME/remotekeeper/config.yaml`） |
+| Windows | `%AppData%\remotekeeper\config.yaml` |
 
 どのコマンドも `--config <パス>` で別のファイルを使えます。
 知らない項目名はエラーになります。書き間違いが黙って無視されることはありません。
@@ -69,7 +69,7 @@ Windows にはまだ対応していません。
 | `login_scoped` | 真偽 | `false` | `--session` を付けて起動する（パソコン起動時ではなく、ログイン中だけ動く） |
 
 決まり：有効にできる agy の受け手は 1 つだけです。`dir` や `capacity` など Claude 用の項目は書けません。
-deskkeeper は agy の常駐を止めません。止めるときは `agy remote-control stop` を使います。
+remotekeeper は agy の常駐を止めません。止めるときは `agy remote-control stop` を使います。
 
 ## 例
 
@@ -106,12 +106,12 @@ instances:
 
 | OS | 場所 |
 |---|---|
-| Linux・macOS | `~/.local/state/deskkeeper/`（`$XDG_STATE_HOME/deskkeeper/`） |
-| Windows | `%LocalAppData%\deskkeeper\` |
+| Linux・macOS | `~/.local/state/remotekeeper/`（`$XDG_STATE_HOME/remotekeeper/`） |
+| Windows | `%LocalAppData%\remotekeeper\` |
 
-- `state.json`：`deskkeeper status` が表示する内容
+- `state.json`：`remotekeeper status` が表示する内容
 - `logs/<名前>.log`：受け手ごとの出力（10MB を超えると `.log.1` に回す）
-- `supervisor.lock`：`deskkeeper run` が 2 つ同時に動かないようにするためのもの
+- `supervisor.lock`：`remotekeeper run` が 2 つ同時に動かないようにするためのもの
 
 ## 立ち上げ直しの間隔
 

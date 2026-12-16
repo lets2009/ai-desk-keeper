@@ -1,7 +1,7 @@
 //go:build ignore
 
-// genicon draws the AI Desk Keeper icon ("((•))", standing by to receive) and writes PNGs, a Windows .ico and tray icons.
-// Run: go run build/icon/genicon.go build/icon && cp build/icon/tray-*.png build/icon/appicon.png cmd/deskkeeper-app/icons/
+// genicon draws the AI Remote Keeper icon ("((•))", standing by to receive) and writes PNGs, a Windows .ico and tray icons.
+// Run: go run build/icon/genicon.go build/icon && cp build/icon/tray-*.png build/icon/appicon.png cmd/remotekeeper-app/icons/
 package main
 
 import (

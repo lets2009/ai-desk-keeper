@@ -9,11 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"time"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/proc"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 const (
@@ -31,10 +32,12 @@ type Supervisor struct {
 	claudePath  string
 	agyPath     string
 	copilotPath string
+	codexPath   string
+	grokPath    string
 	logger      *log.Logger
 }
 
-// New prepares `deskkeeper run`. It resolves agent binaries up front so a
+// New prepares `remotekeeper run`. It resolves agent binaries up front so a
 // missing CLI is reported clearly instead of as a restart loop.
 func New(cfg *config.Config, stateDir string, logger *log.Logger) (*Supervisor, error) {
 	s := &Supervisor{cfg: cfg, stateDir: stateDir, logger: logger}
@@ -57,11 +60,52 @@ func ResolveBinary(configured, name string) (string, error) {
 		}
 		return p, nil
 	}
-	p, err := exec.LookPath(name)
-	if err != nil {
-		return "", fmt.Errorf("`%s` not found in PATH (set %s_path in the config)", name, name)
+	if p, err := exec.LookPath(name); err == nil {
+		return p, nil
 	}
-	return p, nil
+	// Apps started from a launcher can have a short PATH: also look in the
+	// places these CLIs are usually installed.
+	for _, d := range commonBinDirs() {
+		for _, ext := range binExts() {
+			p := filepath.Join(d, name+ext)
+			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+				return p, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("`%s` not found in PATH (set %s_path in the config, or choose its location in the app)", name, name)
+}
+
+func binExts() []string {
+	if runtime.GOOS == "windows" {
+		return []string{".exe", ".cmd", ".bat"}
+	}
+	return []string{""}
+}
+
+// commonBinDirs lists usual install folders of the agent CLIs.
+func commonBinDirs() []string {
+	home := config.ExpandHome("~")
+	dirs := []string{
+		filepath.Join(home, ".local", "bin"),
+		filepath.Join(home, ".grok", "bin"),
+		filepath.Join(home, ".codex", "bin"),
+		filepath.Join(home, ".npm-global", "bin"),
+		filepath.Join(home, ".nodebrew", "current", "bin"),
+		filepath.Join(home, ".antigravity", "bin"),
+		filepath.Join(home, "bin"),
+	}
+	if runtime.GOOS == "windows" {
+		for _, e := range []string{"APPDATA", "LOCALAPPDATA"} {
+			if v := os.Getenv(e); v != "" {
+				dirs = append(dirs, filepath.Join(v, "npm"), filepath.Join(v, "Programs", "Antigravity", "bin"),
+					filepath.Join(v, "Programs", "agy"), filepath.Join(v, "agy", "bin"), filepath.Join(v, "Microsoft", "WindowsApps"))
+			}
+		}
+	} else {
+		dirs = append(dirs, "/opt/homebrew/bin", "/usr/local/bin", "/snap/bin")
+	}
+	return dirs
 }
 
 // Run starts every enabled instance and blocks until ctx is cancelled and

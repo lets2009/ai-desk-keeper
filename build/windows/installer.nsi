@@ -1,4 +1,4 @@
-﻿; AI Desk Keeper installer (per-user, no administrator rights needed).
+﻿; AI Remote Keeper installer (per-user, no administrator rights needed).
 ; Build: makensis /DVERSION=0.2.0 /DARCH=amd64 /DSRC=<dir with exes> /DOUT=<setup.exe> /DICON=<appicon.ico> installer.nsi
 ; Saved as UTF-8 with BOM: without it makensis reads the Japanese strings in the
 ; system code page and they turn into mojibake.
@@ -10,11 +10,11 @@ SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define APPNAME "AI Desk Keeper"
-!define APPEXE "AIDeskKeeper.exe"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIDeskKeeper"
+!define APPNAME "AI Remote Keeper"
+!define APPEXE "AIRemoteKeeper.exe"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIRemoteKeeper"
 ; Wails autostart registers this value name under HKCU\...\Run
-!define RUNVALUE "ai-desk-keeper"
+!define RUNVALUE "ai-remote-keeper"
 
 Name "${APPNAME}"
 OutFile "${OUT}"
@@ -45,12 +45,12 @@ VIAddVersionKey "LegalCopyright" "Apache License 2.0"
 !insertmacro MUI_LANGUAGE "Japanese"
 !insertmacro MUI_LANGUAGE "English"
 
-LangString SecApp ${LANG_JAPANESE} "AI Desk Keeper（必須）"
-LangString SecApp ${LANG_ENGLISH} "AI Desk Keeper (required)"
+LangString SecApp ${LANG_JAPANESE} "AI Remote Keeper（必須）"
+LangString SecApp ${LANG_ENGLISH} "AI Remote Keeper (required)"
 LangString SecDesktop ${LANG_JAPANESE} "デスクトップにショートカットを作る"
 LangString SecDesktop ${LANG_ENGLISH} "Desktop shortcut"
-LangString Running ${LANG_JAPANESE} "AI Desk Keeper が動いています。終了してから続けます（待ち受けも止まります）。"
-LangString Running ${LANG_ENGLISH} "AI Desk Keeper is running. It will be closed (hosts stop too)."
+LangString Running ${LANG_JAPANESE} "AI Remote Keeper が動いています。終了してから続けます（待ち受けも止まります）。"
+LangString Running ${LANG_ENGLISH} "AI Remote Keeper is running. It will be closed (hosts stop too)."
 
 ; The language follows the Windows display language (Japanese or English).
 
@@ -66,7 +66,7 @@ Section "!$(SecApp)" SecMain
   !insertmacro StopApp
   SetOutPath "$INSTDIR"
   File "${SRC}\${APPEXE}"
-  File "${SRC}\deskkeeper.exe"
+  File "${SRC}\remotekeeper.exe"
   File "/oname=appicon.ico" "${ICON}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -74,10 +74,10 @@ Section "!$(SecApp)" SecMain
 
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "AI Desk Keeper"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "AI Remote Keeper"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\appicon.ico"
   WriteRegStr HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${UNINSTKEY}" "URLInfoAbout" "https://github.com/lets2009/ai-desk-keeper"
+  WriteRegStr HKCU "${UNINSTKEY}" "URLInfoAbout" "https://github.com/lets2009/ai-remote-keeper"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
@@ -98,7 +98,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
   Delete "$DESKTOP\${APPNAME}.lnk"
   Delete "$INSTDIR\${APPEXE}"
-  Delete "$INSTDIR\deskkeeper.exe"
+  Delete "$INSTDIR\remotekeeper.exe"
   Delete "$INSTDIR\appicon.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

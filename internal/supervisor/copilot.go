@@ -6,7 +6,7 @@ import (
 )
 
 // Copilot CLI is a full-screen terminal app: it only offers remote control in
-// an interactive session, so deskkeeper runs it inside a pseudo-terminal and
+// an interactive session, so remotekeeper runs it inside a pseudo-terminal and
 // watches the screen text for problems the user has to fix.
 
 var copilotAnsiRe = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>78DEHM]`)
@@ -24,9 +24,9 @@ var copilotProblems = []copilotProblem{
 	{"enable incoming connections in /environments",
 		"run `copilot`, open /environments > Incoming connections and turn on \"Accept remote connections\""},
 	{"please log in",
-		"sign in: run `copilot login` (deskkeeper never handles your login)"},
+		"sign in: run `copilot login` (remotekeeper never handles your login)"},
 	{"not logged in",
-		"sign in: run `copilot login` (deskkeeper never handles your login)"},
+		"sign in: run `copilot login` (remotekeeper never handles your login)"},
 }
 
 // copilotScreen accumulates cleaned screen text and reports the first problem.

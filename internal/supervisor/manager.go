@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 // Manager starts and stops instances one by one. The desktop app uses it
-// directly; `deskkeeper run` uses it through Supervisor.Run.
+// directly; `remotekeeper run` uses it through Supervisor.Run.
 type Manager struct {
 	s       *Supervisor
 	mu      sync.Mutex
@@ -27,7 +27,7 @@ type handle struct {
 }
 
 // NewManager takes the state-dir lock. It fails if another supervisor
-// (for example the `deskkeeper run` service) already holds it.
+// (for example the `remotekeeper run` service) already holds it.
 func NewManager(stateDir string, logger *log.Logger) (*Manager, error) {
 	if err := os.MkdirAll(filepath.Join(stateDir, "logs"), 0o700); err != nil {
 		return nil, err
@@ -46,7 +46,7 @@ func (m *Manager) SetConfig(cfg *config.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.s.cfg = cfg
-	m.s.claudePath, m.s.copilotPath, m.s.agyPath = "", "", ""
+	m.s.claudePath, m.s.copilotPath, m.s.agyPath, m.s.codexPath, m.s.grokPath = "", "", "", "", ""
 	for _, in := range cfg.Instances {
 		in := in
 		m.s.store.Update(in.Name, func(st *state.Instance) {
@@ -180,6 +180,14 @@ func (s *Supervisor) resolve(agent string) error {
 		if s.agyPath == "" {
 			s.agyPath, err = ResolveBinary(s.cfg.AgyPath, "agy")
 		}
+	case config.AgentCodex:
+		if s.codexPath == "" {
+			s.codexPath, err = ResolveBinary(s.cfg.CodexPath, "codex")
+		}
+	case config.AgentGrok:
+		if s.grokPath == "" {
+			s.grokPath, err = ResolveBinary(s.cfg.GrokPath, "grok")
+		}
 	}
 	return err
 }
@@ -192,5 +200,9 @@ func (s *Supervisor) runInstance(ctx context.Context, in config.Instance) {
 		s.runAgy(ctx, in)
 	case config.AgentCopilot:
 		s.loop(ctx, in, s.copilotOnce)
+	case config.AgentCodex:
+		s.runCodex(ctx, in)
+	case config.AgentGrok:
+		s.loop(ctx, in, s.grokOnce)
 	}
 }

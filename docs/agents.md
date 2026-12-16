@@ -2,16 +2,16 @@
 
 [日本語](ja/agents.md)
 
-deskkeeper only starts the official CLIs. Do this one-time setup yourself, in a
-normal terminal, as the same OS user that will run deskkeeper. Then run
-`deskkeeper check`.
+remotekeeper only starts the official CLIs. Do this one-time setup yourself, in a
+normal terminal, as the same OS user that will run remotekeeper. Then run
+`remotekeeper check`.
 
 ## Claude Code
 
 Requirements: Claude Code installed and signed in with a claude.ai
 subscription (Remote Control is not available with API-key sign-in).
 
-1. Sign in: run `claude` and use `/login`. `deskkeeper check` shows the sign-in
+1. Sign in: run `claude` and use `/login`. `remotekeeper check` shows the sign-in
    method and when the login expires.
 2. Trust each folder: run `claude` once in every `dir` you configure and
    accept the workspace trust dialog. A folder inside an already trusted
@@ -22,14 +22,14 @@ subscription (Remote Control is not available with API-key sign-in).
      agent: claude
      dir: ~/projects/app
    ```
-4. `deskkeeper run`, then open <https://claude.ai/code> or the Claude mobile app
+4. `remotekeeper run`, then open <https://claude.ai/code> or the Claude mobile app
    and pick the host named `my-laptop`.
 
 Notes
 
 - One host per folder. Two instances with the same `dir` are rejected.
-- `deskkeeper status` shows sessions in use / capacity (for example `2/8`).
-- When the host stops, its sessions stop too. deskkeeper restarts the host;
+- `remotekeeper status` shows sessions in use / capacity (for example `2/8`).
+- When the host stops, its sessions stop too. remotekeeper restarts the host;
   `claude remote-control --continue` style reattaching is not used, new
   sessions start fresh.
 
@@ -37,12 +37,12 @@ Notes
 
 Requirements: Copilot CLI installed, a Copilot plan, and remote control
 allowed for your account/organization. Remote control only works for an
-interactive session, so deskkeeper runs `copilot` inside a pseudo-terminal.
+interactive session, so remotekeeper runs `copilot` inside a pseudo-terminal.
 
 1. Sign in: `copilot login` (or a `COPILOT_GITHUB_TOKEN` / `GH_TOKEN`
    environment variable, or a signed-in `gh`).
 2. Run `copilot` in the folder and choose **"Yes, and remember this folder"**.
-   deskkeeper stops the instance and tells you if the trust question appears.
+   remotekeeper stops the instance and tells you if the trust question appears.
 3. In the same session open `/environments`, switch to **Incoming
    connections** and turn on:
    - **Accept remote connections**
@@ -53,23 +53,23 @@ interactive session, so deskkeeper runs `copilot` inside a pseudo-terminal.
      agent: copilot
      dir: ~/projects/app
    ```
-5. `deskkeeper run`, then open github.com (Agents / Recent agent sessions) or
+5. `remotekeeper run`, then open github.com (Agents / Recent agent sessions) or
    GitHub Mobile.
 
 If Copilot reports *"GitHub environment hosting is disabled by remote-control
 policy"*, remote control is not allowed for your account or organization.
 Check your Copilot settings on github.com (an organization admin may need to
-allow session storage / remote control). deskkeeper cannot change this.
+allow session storage / remote control). remotekeeper cannot change this.
 
 ## Antigravity CLI (agy, experimental)
 
-agy runs its own remote-control daemon. deskkeeper checks it every minute and
+agy runs its own remote-control daemon. remotekeeper checks it every minute and
 runs `agy remote-control start --name <name>` when it is not running.
 
 1. Install agy and sign in.
 2. Run `agy remote-control start` once by hand to see whether it needs
    anything (sign-in, permissions), then `agy remote-control stop` if you
-   want deskkeeper to manage it.
+   want remotekeeper to manage it.
 3. Add an instance:
    ```yaml
    - name: my-laptop-agy
@@ -90,7 +90,7 @@ Notes from testing (Windows, agy 1.5):
   antigravity.google.com.
 - Without administrator rights, agy registers the daemon to start at log-in
   instead of at boot. On Windows `agy remote-control status` may not report
-  the daemon state at all; AI Desk Keeper then shows it as running and you can
+  the daemon state at all; AI Remote Keeper then shows it as running and you can
   confirm it in the antigravity.google.com list.
 
 ## Not supported yet
@@ -103,6 +103,6 @@ Notes from testing (Windows, agy 1.5):
 ## Terms
 
 Each user signs in with their own account through the vendor's own CLI, and
-the CLI binaries run unmodified. deskkeeper never reads, stores or relays
+the CLI binaries run unmodified. remotekeeper never reads, stores or relays
 credentials or session traffic. You remain responsible for following each
 vendor's terms.

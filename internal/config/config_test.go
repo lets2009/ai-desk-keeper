@@ -82,7 +82,7 @@ func TestMigrateLegacy(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", base)
 	t.Setenv("APPDATA", base)
-	old := filepath.Join(base, "machiuke", "config.yaml")
+	old := filepath.Join(base, "deskkeeper", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(old), 0o700); err != nil {
 		t.Fatal(err)
 	}

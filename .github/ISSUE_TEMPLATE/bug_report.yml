@@ -20,7 +20,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Output of `deskkeeper version` and the agent CLI's `--version`
+      description: Output of `remotekeeper version` and the agent CLI's `--version`
     validations:
       required: true
   - type: textarea
@@ -32,11 +32,11 @@ body:
   - type: textarea
     id: check
     attributes:
-      label: Output of `deskkeeper check` and `deskkeeper status`
+      label: Output of `remotekeeper check` and `remotekeeper status`
       description: Remove private paths and host names.
       render: text
   - type: textarea
     id: logs
     attributes:
-      label: Relevant part of `deskkeeper logs <name>`
+      label: Relevant part of `remotekeeper logs <name>`
       render: text

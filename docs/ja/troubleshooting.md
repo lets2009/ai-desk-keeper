@@ -5,12 +5,12 @@
 まず次を実行します。
 
 ```sh
-deskkeeper check          # 準備ができているか
-deskkeeper status         # いまの状態
-deskkeeper logs <名前>    # 受け手ごとの最近の出力（-n 100 で多めに）
+remotekeeper check          # 準備ができているか
+remotekeeper status         # いまの状態
+remotekeeper logs <名前>    # 受け手ごとの最近の出力（-n 100 で多めに）
 ```
 
-## `deskkeeper check` で NG が出たとき
+## `remotekeeper check` で NG が出たとき
 
 | 表示 | 直し方 |
 |---|---|
@@ -25,7 +25,7 @@ deskkeeper logs <名前>    # 受け手ごとの最近の出力（-n 100 で多�
 
 行頭が `--` のものは注意書きで、失敗ではありません。
 
-## `deskkeeper status` の見方
+## `remotekeeper status` の見方
 
 | STATUS | 意味 |
 |---|---|
@@ -35,29 +35,29 @@ deskkeeper logs <名前>    # 受け手ごとの最近の出力（-n 100 で多�
 | `running` | Copilot が動いている／agy の常駐が動いている |
 | `backoff` | 終了したので、次の起動まで待っている（「retry in」に残り時間） |
 | `error` | 利用者の対応が必要。DETAIL に直し方が出る。5 分おきに試す |
-| `stopped` | deskkeeper が止めた |
+| `stopped` | remotekeeper が止めた |
 | `disabled` | 設定で `disabled: true` になっている |
-| `unknown` | deskkeeper 本体が動いていない。値は前回動いていたときのもの |
+| `unknown` | remotekeeper 本体が動いていない。値は前回動いていたときのもの |
 
-`SESSIONS`（Claude のみ）は「使用中 / 上限」です。`RESTARTS` は、deskkeeper を起動してから予期せず終了した回数です。
+`SESSIONS`（Claude のみ）は「使用中 / 上限」です。`RESTARTS` は、remotekeeper を起動してから予期せず終了した回数です。
 
 ## よくある問題
 
-**アプリの一覧に受け手が出ない。** `deskkeeper status` を見ます。`connected` なら、アプリに CLI と同じアカウントでログインしているかを確かめてください。
+**アプリの一覧に受け手が出ない。** `remotekeeper status` を見ます。`connected` なら、アプリに CLI と同じアカウントでログインしているかを確かめてください。
 
-**「supervisor: NOT running」と出る。** `deskkeeper run` を実行するか、常駐の設定を確かめます（[service.md](service.md)）。
+**「supervisor: NOT running」と出る。** `remotekeeper run` を実行するか、常駐の設定を確かめます（[service.md](service.md)）。
 
-**「another `deskkeeper run` is already running」と出る。** 1 人のユーザー・1 つの状態フォルダにつき、deskkeeper は 1 つしか動かせません。もう一方（常駐など）を先に止めてください。
+**「another `remotekeeper run` is already running」と出る。** 1 人のユーザー・1 つの状態フォルダにつき、remotekeeper は 1 つしか動かせません。もう一方（常駐など）を先に止めてください。
 
 **同じフォルダを 2 回使っている。** Claude Code は 1 つのフォルダに受け手を 1 つしか持てません。2 つ目は git worktree で別のフォルダを作って使います。
 
 **Copilot で「disabled by remote-control policy」と出る。** そのアカウントか組織で遠隔操作が許可されていません。[agents.md](agents.md#github-copilot-climacoslinux試験的) を見てください。
 
-**ターミナルでは動くのに、常駐だと動かない。** 常駐では `PATH` などの環境が違います。CLI が動くシェルからもう一度 `deskkeeper service install` を実行するか、設定ファイルに `*_path` を書いてください。
+**ターミナルでは動くのに、常駐だと動かない。** 常駐では `PATH` などの環境が違います。CLI が動くシェルからもう一度 `remotekeeper service install` を実行するか、設定ファイルに `*_path` を書いてください。
 
 **ログインの期限が切れた。** 受け手はログインのエラーで止まり、5 分おきに試し直します。ターミナルでログインし直せば、次の試し直しで動き出します。
 
 ## 不具合を報告するとき
 
-Issue に、OS、`deskkeeper version`、AI の CLI のバージョン、`deskkeeper check` と `deskkeeper status` の結果、`deskkeeper logs <名前>` の該当部分を書いてください。
+Issue に、OS、`remotekeeper version`、AI の CLI のバージョン、`remotekeeper check` と `remotekeeper status` の結果、`remotekeeper logs <名前>` の該当部分を書いてください。
 送る前に、パスやホスト名など他人に見せたくないものは消してください。

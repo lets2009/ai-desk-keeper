@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 const agyPollInterval = time.Minute
@@ -125,7 +125,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				}
 				if needsUser {
 					st.Status = state.Error
-					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions). AI Desk Keeper no longer starts it by itself; press Stop then Start to try again"
+					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions). AI Remote Keeper no longer starts it by itself; press Stop then Start to try again"
 				}
 				st.NextRetryAt = time.Now().Add(wait)
 			})

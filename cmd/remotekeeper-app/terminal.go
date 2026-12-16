@@ -11,7 +11,7 @@ import (
 
 // openTerminal opens a terminal window in dir running the agent's CLI, so
 // the user can do the one-time setup (sign-in, trusting the folder)
-// themselves. deskkeeper never does it for them.
+// themselves. remotekeeper never does it for them.
 func openTerminal(dir, bin string, args ...string) error {
 	switch runtime.GOOS {
 	case "darwin":
@@ -22,7 +22,7 @@ end tell`, dir, shCommand(bin, args))
 		return exec.Command("osascript", "-e", script).Run()
 	case "windows":
 		// start "<title>" /D <dir> cmd /k <bin>
-		return exec.Command("cmd", append([]string{"/c", "start", "AI Desk Keeper", "/D", dir, "cmd", "/k", bin}, args...)...).Start()
+		return exec.Command("cmd", append([]string{"/c", "start", "AI Remote Keeper", "/D", dir, "cmd", "/k", bin}, args...)...).Start()
 	default:
 		shell := os.Getenv("SHELL")
 		if shell == "" {

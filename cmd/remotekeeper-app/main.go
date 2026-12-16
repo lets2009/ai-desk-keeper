@@ -1,5 +1,5 @@
-// AI Desk Keeper desktop app: a window and a tray icon on top of the same
-// supervisor as the `deskkeeper` command.
+// AI Remote Keeper desktop app: a window and a tray icon on top of the same
+// supervisor as the `remotekeeper` command.
 package main
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
 )
 
 //go:embed frontend
@@ -32,10 +32,10 @@ var (
 var version = "0.2.0-dev"
 
 func main() {
-	logger := log.New(os.Stderr, "deskkeeper-app ", log.LstdFlags)
+	logger := log.New(os.Stderr, "remotekeeper-app ", log.LstdFlags)
 	fixPath()
 	if moved, err := config.MigrateLegacy(); moved {
-		logger.Printf("copied settings from the old name (machiuke) to %s", config.DefaultPath())
+		logger.Printf("copied settings from the old name (deskkeeper or machiuke) to %s", config.DefaultPath())
 	} else if err != nil {
 		logger.Printf("could not copy old settings: %v", err)
 	}
@@ -51,7 +51,7 @@ func main() {
 	}
 
 	app := application.New(application.Options{
-		Name:        "AI Desk Keeper",
+		Name:        "AI Remote Keeper",
 		Description: "Keep AI coding agents' Remote Control hosts running",
 		Icon:        appIcon,
 		Services:    []application.Service{application.NewService(svc)},
@@ -62,8 +62,8 @@ func main() {
 			ActivationPolicy: application.ActivationPolicyRegular,
 		},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:      "dev.deskkeeper.app",
-			EncryptionKey: sha256.Sum256([]byte("dev.deskkeeper.app single instance")),
+			UniqueID:      "dev.remotekeeper.app",
+			EncryptionKey: sha256.Sum256([]byte("dev.remotekeeper.app single instance")),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
 				showWindow()
 			},
@@ -74,7 +74,7 @@ func main() {
 
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main",
-		Title:     "AI Desk Keeper",
+		Title:     "AI Remote Keeper",
 		Width:     860,
 		Height:    620,
 		MinWidth:  640,
@@ -100,11 +100,11 @@ func main() {
 		tray.SetIcon(trayLight)
 		tray.SetDarkModeIcon(trayDark)
 	}
-	tray.SetTooltip("AI Desk Keeper")
+	tray.SetTooltip("AI Remote Keeper")
 	menu := app.NewMenu()
 	status := menu.Add("…").SetEnabled(false)
 	menu.AddSeparator()
-	menu.Add(tr("Open AI Desk Keeper", "AI Desk Keeper を開く")).OnClick(func(*application.Context) { showWindow() })
+	menu.Add(tr("Open AI Remote Keeper", "AI Remote Keeper を開く")).OnClick(func(*application.Context) { showWindow() })
 	menu.Add(tr("Start all", "すべて開始")).OnClick(func(*application.Context) { svc.StartAll() })
 	menu.Add(tr("Stop all", "すべて停止")).OnClick(func(*application.Context) { svc.StopAll() })
 	menu.AddSeparator()
@@ -114,7 +114,7 @@ func main() {
 	svc.onSummary = func(text string) {
 		status.SetLabel(text)
 		menu.Update()
-		tray.SetTooltip("AI Desk Keeper — " + text)
+		tray.SetTooltip("AI Remote Keeper — " + text)
 	}
 
 	svc.startup()

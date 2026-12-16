@@ -1,4 +1,4 @@
-module github.com/lets2009/ai-desk-keeper
+module github.com/lets2009/ai-remote-keeper
 
 go 1.27.4
 

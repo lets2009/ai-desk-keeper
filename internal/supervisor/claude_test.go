@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 func TestClaudeArgs(t *testing.T) {

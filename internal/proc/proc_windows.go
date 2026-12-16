@@ -64,7 +64,7 @@ func Lock(path string) (func(), error) {
 	h := windows.Handle(f.Fd())
 	if err := windows.LockFileEx(h, windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, ol); err != nil {
 		f.Close()
-		return nil, fmt.Errorf("another `deskkeeper run` is already running (lock %s)", path)
+		return nil, fmt.Errorf("another `remotekeeper run` is already running (lock %s)", path)
 	}
 	return func() { _ = windows.UnlockFileEx(h, 0, 1, 0, ol); f.Close() }, nil
 }

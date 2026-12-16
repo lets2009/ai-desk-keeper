@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/proc"
-	"github.com/lets2009/ai-desk-keeper/internal/state"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
+	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
 var (
@@ -32,7 +32,7 @@ func fatalHint(line, dir string) string {
 	case strings.Contains(l, "logged in"), strings.Contains(l, "log in"),
 		strings.Contains(l, "/login"), strings.Contains(l, "authentication"),
 		strings.Contains(l, "sign in"), strings.Contains(l, "signed in"):
-		return "sign in to Claude Code: run `claude` and use /login (deskkeeper never handles your login)"
+		return "sign in to Claude Code: run `claude` and use /login (remotekeeper never handles your login)"
 	case strings.Contains(l, "folder_taken"), strings.Contains(l, "already"):
 		return "another Remote Control host is already registered for this folder"
 	}

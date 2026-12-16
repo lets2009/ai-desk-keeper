@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lets2009/ai-desk-keeper/internal/config"
-	"github.com/lets2009/ai-desk-keeper/internal/supervisor"
+	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/supervisor"
 )
 
 // Item is one line of the report.
@@ -55,7 +55,7 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 	ok := func(format string, a ...any) { add("ok", format, a...) }
 	note := func(format string, a ...any) { add("note", format, a...) }
 
-	needClaude, needAgy, needCopilot := false, false, false
+	needClaude, needAgy, needCopilot, needCodex, needGrok := false, false, false, false, false
 	for _, in := range cfg.Instances {
 		if in.Disabled {
 			continue
@@ -63,6 +63,8 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 		needClaude = needClaude || in.Agent == config.AgentClaude
 		needAgy = needAgy || in.Agent == config.AgentAgy
 		needCopilot = needCopilot || in.Agent == config.AgentCopilot
+		needCodex = needCodex || in.Agent == config.AgentCodex
+		needGrok = needGrok || in.Agent == config.AgentGrok
 	}
 
 	if needClaude {
@@ -98,6 +100,28 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 		checkCopilot(ctx, cfg, ok, bad, note)
 	}
 
+	if needCodex {
+		section = "Codex CLI"
+		bin, err := supervisor.ResolveBinary(cfg.CodexPath, "codex")
+		if err != nil {
+			bad("%v", err)
+		} else {
+			ok("binary %s (%s)", bin, version(ctx, bin))
+			note("remote control: pair once from the ChatGPT desktop app (Codex); after that `remotekeeper run` keeps the daemon connected. Do not run the desktop app and the daemon together.")
+		}
+	}
+
+	if needGrok {
+		section = "Grok Build"
+		bin, err := supervisor.ResolveBinary(cfg.GrokPath, "grok")
+		if err != nil {
+			bad("%v", err)
+		} else {
+			ok("binary %s (%s)", bin, version(ctx, bin))
+			note("experimental: keeps `grok agent leader` running. Sign in once with `grok login`; operate it from Grok's mobile app")
+		}
+	}
+
 	if needAgy {
 		section = "Antigravity CLI (agy)"
 		bin, err := supervisor.ResolveBinary(cfg.AgyPath, "agy")
@@ -112,7 +136,7 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 			case supervisor.AgyRunning(status):
 				ok("remote-control daemon: running")
 			default:
-				note("remote-control daemon: %s (deskkeeper run will start it)", status)
+				note("remote-control daemon: %s (remotekeeper run will start it)", status)
 			}
 		}
 	}
