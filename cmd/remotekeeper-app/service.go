@@ -16,6 +16,7 @@ import (
 
 	"github.com/lets2009/ai-remote-keeper/internal/check"
 	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/notify"
 	"github.com/lets2009/ai-remote-keeper/internal/proc"
 	"github.com/lets2009/ai-remote-keeper/internal/state"
 	"github.com/lets2009/ai-remote-keeper/internal/supervisor"
@@ -84,6 +85,15 @@ func (s *AppService) startup() {
 		s.readOnly = err.Error()
 	} else {
 		s.mgr = mgr
+		ja := systemLocaleJapanese()
+		mgr.OnNeedsUser(func(name, hint string) {
+			s.logger.Printf("%s needs you: %s", name, hint)
+			if ja {
+				_ = notify.Send("AI Remote Keeper", "「"+name+"」はあなたの操作が必要です。アプリを開いて確かめてください（その間も自動で試し続けます）")
+			} else {
+				_ = notify.Send("AI Remote Keeper: "+name+" needs you", hint)
+			}
+		})
 		mgr.SetConfig(cfg)
 		for _, in := range cfg.Instances {
 			if !in.Disabled {

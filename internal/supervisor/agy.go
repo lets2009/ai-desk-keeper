@@ -38,6 +38,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 	failedStarts := 0
 	trustStart := false // agy said "daemon started" but its status is unreliable (Windows)
 	lastLogged := ""
+	var repairAt time.Time // when to try stop + start again by itself
 	logLine := func(format string, a ...any) {
 		w, err := openLog(s.stateDir, in.Name)
 		if err != nil {
@@ -46,9 +47,30 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 		fmt.Fprintf(w, "%s %s\n", stamp(), fmt.Sprintf(format, a...))
 		w.Close()
 	}
+	sleep := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			s.store.Update(in.Name, func(st *state.Instance) { st.Status = state.Stopped })
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
 	for {
 		wait := agyPollInterval
-		status, raw, err := AgyStatus(ctx, s.agyPath)
+		bin, err := s.bin(config.AgentAgy)
+		if err != nil {
+			if line := "agy not found: " + err.Error(); line != lastLogged {
+				logLine("%s", line)
+				lastLogged = line
+			}
+			s.missingCLI(in.Name, err)
+			if !sleep(maxBackoff) {
+				return
+			}
+			continue
+		}
+		status, raw, err := AgyStatus(ctx, bin)
 		if ctx.Err() != nil {
 			s.store.Update(in.Name, func(st *state.Instance) { st.Status = state.Stopped })
 			return
@@ -64,6 +86,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			unknown := status == "" || !agyRunning(status)
 			bo.reset()
 			failedStarts = 0
+			repairAt = time.Time{}
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
 				st.Status = state.Running
@@ -74,18 +97,35 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				st.CheckedAt = time.Now()
 				st.NextRetryAt = time.Time{}
 			})
-		} else if failedStarts >= 2 {
+		} else if failedStarts >= 2 && time.Now().Before(repairAt) {
 			// agy said it started but never reported running. Starting it
-			// again could pile up daemons; only keep watching until the user
-			// fixes it (Fix in terminal) or presses Stop/Start.
-			wait = maxBackoff
+			// again and again could pile up daemons; wait, then repair it
+			// (stop + start) by itself. The user can also fix it now with
+			// "Fix in terminal".
+			wait = time.Until(repairAt)
+			if wait > maxBackoff {
+				wait = maxBackoff // keep looking: the user may fix it meanwhile
+			}
+			if wait < time.Second {
+				wait = time.Second
+			}
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Status = state.Error
 				st.CheckedAt = time.Now()
-				st.NextRetryAt = time.Now().Add(wait)
+				st.NextRetryAt = repairAt
 			})
 		} else {
-			out, startErr := s.agyStart(ctx, in)
+			if failedStarts >= 2 {
+				// Repair: stop whatever agy left behind, then start afresh.
+				out, stopErr := agyRun(ctx, bin, "remote-control", "stop")
+				logLine("repair: agy remote-control stop -> %s", firstNonEmpty(out, errString(stopErr), "(no output)"))
+				failedStarts = 0
+				trustStart = false
+				if !sleep(3 * time.Second) {
+					return
+				}
+			}
+			out, startErr := s.agyStart(ctx, bin, in)
 			logLine("agy %s -> %s", strings.Join(agyStartArgs(in), " "), firstNonEmpty(out, errString(startErr), "(no output)"))
 			// Give the daemon a moment, then look again.
 			select {
@@ -94,7 +134,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				return
 			case <-time.After(3 * time.Second):
 			}
-			status2, raw2, err2 := AgyStatus(ctx, s.agyPath)
+			status2, raw2, err2 := AgyStatus(ctx, bin)
 			if startErr == nil && strings.Contains(strings.ToLower(out), "daemon started") && !agyRunning(status2) {
 				// On Windows the status seen from a non-elevated process can
 				// stay "not registered" although the daemon is online. Trust
@@ -113,6 +153,12 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 			needsUser := startErr != nil || failedStarts >= 2
 			if needsUser {
 				wait = maxBackoff
+				if failedStarts >= 2 {
+					repairAt = time.Now().Add(s.repairLimit())
+					if s.repairLimit() < wait {
+						wait = s.repairLimit()
+					}
+				}
 			}
 			s.store.Update(in.Name, func(st *state.Instance) {
 				st.Agent = in.Agent
@@ -125,7 +171,7 @@ func (s *Supervisor) runAgy(ctx context.Context, in config.Instance) {
 				}
 				if needsUser {
 					st.Status = state.Error
-					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions). AI Remote Keeper no longer starts it by itself; press Stop then Start to try again"
+					st.Hint = "agy did not start its remote-control daemon: use \"Fix in terminal\" to run agy remote-control start and see what it needs (sign-in, permissions). AI Remote Keeper tries again by itself (stop, then start) every 15 minutes"
 				}
 				st.NextRetryAt = time.Now().Add(wait)
 			})
@@ -150,13 +196,17 @@ func agyStartArgs(in config.Instance) []string {
 	return args
 }
 
-func (s *Supervisor) agyStart(ctx context.Context, in config.Instance) (string, error) {
-	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	out, err := exec.CommandContext(cctx, s.agyPath, agyStartArgs(in)...).CombinedOutput()
-	text := strings.TrimSpace(string(out))
+func (s *Supervisor) agyStart(ctx context.Context, bin string, in config.Instance) (string, error) {
+	text, err := agyRun(ctx, bin, agyStartArgs(in)...)
 	s.logf("%s: agy %s: %s", in.Name, strings.Join(agyStartArgs(in), " "), text)
 	return text, err
+}
+
+func agyRun(ctx context.Context, bin string, args ...string) (string, error) {
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	out, err := exec.CommandContext(cctx, bin, args...).CombinedOutput()
+	return strings.TrimSpace(string(out)), err
 }
 
 func errString(err error) string {

@@ -45,8 +45,7 @@ func NewManager(stateDir string, logger *log.Logger) (*Manager, error) {
 func (m *Manager) SetConfig(cfg *config.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.s.cfg = cfg
-	m.s.claudePath, m.s.copilotPath, m.s.agyPath, m.s.codexPath, m.s.grokPath = "", "", "", "", ""
+	m.s.setConfig(cfg)
 	for _, in := range cfg.Instances {
 		in := in
 		m.s.store.Update(in.Name, func(st *state.Instance) {
@@ -60,6 +59,10 @@ func (m *Manager) SetConfig(cfg *config.Config) {
 		})
 	}
 }
+
+// OnNeedsUser sets the function told (once) when an instance reaches a
+// problem that only the user can fix. Retries go on meanwhile.
+func (m *Manager) OnNeedsUser(fn func(name, hint string)) { m.s.store.OnNeedsUser(fn) }
 
 // Forget removes an instance from the state (after it was deleted).
 func (m *Manager) Forget(name string) {
@@ -87,14 +90,9 @@ func (m *Manager) Start(name string) error {
 	if in == nil {
 		return fmt.Errorf("unknown instance %q", name)
 	}
-	if err := m.s.resolve(in.Agent); err != nil {
-		m.s.store.Update(name, func(st *state.Instance) {
-			st.Status = state.Error
-			st.LastError = err.Error()
-			st.Hint = "install the CLI or set its path in the settings"
-		})
-		return err
-	}
+	// A missing CLI is not a reason to give up: the runner keeps looking
+	// for it and starts it once it is installed.
+	resolveErr := m.s.resolve(in.Agent)
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &handle{cancel: cancel, done: make(chan struct{})}
 	m.running[name] = h
@@ -104,6 +102,9 @@ func (m *Manager) Start(name string) error {
 		st.Status = state.Starting
 		st.LastError, st.Hint = "", ""
 	})
+	if resolveErr != nil {
+		m.s.missingCLI(name, resolveErr)
+	}
 	go func() {
 		defer close(h.done)
 		m.s.runInstance(ctx, inst)
@@ -166,6 +167,11 @@ func (m *Manager) Close() {
 
 // resolve finds the binary for an agent once per configuration.
 func (s *Supervisor) resolve(agent string) error {
+	s.pathMu.Lock()
+	defer s.pathMu.Unlock()
+	if s.cfg == nil {
+		s.cfg = &config.Config{}
+	}
 	var err error
 	switch agent {
 	case config.AgentClaude:

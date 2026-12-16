@@ -29,8 +29,13 @@ func (s *Supervisor) grokOnce(ctx context.Context, in config.Instance) (fatal bo
 		return true
 	}
 	defer logw.Close()
+	bin, err := s.bin(config.AgentGrok)
+	if err != nil {
+		s.missingCLI(in.Name, err)
+		return true
+	}
 	home, _ := os.UserHomeDir()
-	cmd := exec.Command(s.grokPath, GrokArgs(in)...)
+	cmd := exec.Command(bin, GrokArgs(in)...)
 	cmd.Dir = home
 	cmd.Stdin = nil
 	proc.Setup(cmd)

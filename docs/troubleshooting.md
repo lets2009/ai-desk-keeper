@@ -10,6 +10,23 @@ remotekeeper status         # what the supervisor sees now
 remotekeeper logs <name>    # recent output of one instance (-n 100 for more)
 ```
 
+## What remotekeeper fixes by itself
+
+remotekeeper keeps trying; it does not give up after a few failures.
+
+- **CLI not found** (also after you change the settings): it looks for the
+  CLI again on every try, in PATH and the usual install folders, and starts
+  it as soon as it is there.
+- **Claude host not connected for 15 minutes**: the host is restarted.
+- **agy daemon that does not come up**: after two failed starts, it waits
+  15 minutes, then stops agy's daemon and starts it again (and repeats).
+- **Codex not connected three checks in a row**: `codex remote-control stop`,
+  then start again. While the ChatGPT desktop app is open, Codex remote
+  control is left to the app.
+- **Problems only you can fix** (sign-in, folder trust, pairing): you get
+  one desktop notification (macOS, and Linux with `notify-send`); retries go
+  on slowly, so the host comes back by itself once you have fixed it.
+
 ## `remotekeeper check` reports NG
 
 | Message | Fix |

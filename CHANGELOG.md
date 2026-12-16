@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1
+
+- **Fixes itself instead of stopping.** A settings change made running agy
+  (and Codex/Copilot) watchers run an empty command (`exec: no command`) and
+  agy then stopped for good; CLIs are now looked up again on every try.
+- agy: after two failed starts it waits 15 minutes, then stops and starts
+  the daemon by itself, again and again.
+- Codex: restarts the daemon after three checks without a connection; leaves
+  remote control to the ChatGPT desktop app while it is open.
+- Claude: a host that stays unconnected for 15 minutes is restarted.
+- A missing CLI no longer stops an instance: it keeps looking and starts
+  when the CLI appears.
+- Problems only you can fix (sign-in, trust, pairing) show one desktop
+  notification; retries go on slowly meanwhile.
+
 ## 0.3.0
 
 - **Renamed from AI Desk Keeper to AI Remote Keeper.** The command is now

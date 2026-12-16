@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/lets2009/ai-remote-keeper/internal/config"
@@ -66,6 +67,11 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 		})
 		return true
 	}
+	bin, err := s.bin(config.AgentClaude)
+	if err != nil {
+		s.missingCLI(in.Name, err)
+		return true
+	}
 	logw, err := openLog(s.stateDir, in.Name)
 	if err != nil {
 		s.logf("%s: open log: %v", in.Name, err)
@@ -73,7 +79,7 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 	}
 	defer logw.Close()
 
-	cmd := exec.Command(s.claudePath, ClaudeArgs(in)...)
+	cmd := exec.Command(bin, ClaudeArgs(in)...)
 	cmd.Dir = in.Dir
 	cmd.Stdin = nil // /dev/null
 	proc.Setup(cmd)
@@ -100,22 +106,58 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 
 	scanDone := make(chan struct{})
 	var fatalSeen bool
+	// unconnectedSince is when the host last lost (or never had) its
+	// connection; 0 while connected.
+	var unconnectedSince atomic.Int64
+	unconnectedSince.Store(time.Now().UnixNano())
 	go func() {
 		defer close(scanDone)
-		fatalSeen = s.scanClaude(pr, logw, in)
+		fatalSeen = s.scanClaude(pr, logw, in, &unconnectedSince)
 	}()
 
 	waitErr := make(chan error, 1)
 	go func() { waitErr <- cmd.Wait(); pw.Close() }()
 
+	stuck := make(chan struct{})
+	watchDone := make(chan struct{})
+	defer close(watchDone)
+	go func() {
+		every := time.Minute
+		if half := s.stuckLimit() / 2; half < every {
+			every = half
+		}
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-watchDone:
+				return
+			case <-t.C:
+				if since := unconnectedSince.Load(); since != 0 && time.Since(time.Unix(0, since)) > s.stuckLimit() {
+					close(stuck)
+					return
+				}
+			}
+		}
+	}()
+
 	var err2 error
 	select {
 	case err2 = <-waitErr:
+	case <-stuck:
+		fmt.Fprintf(logw, "%s --- not connected for %s: restarting\n", stamp(), s.stuckLimit())
+		proc.Stop(cmd.Process.Pid, waitErr)
+		err2 = fmt.Errorf("restarted by remotekeeper: not connected for %s", s.stuckLimit())
 	case <-ctx.Done():
 		proc.Stop(cmd.Process.Pid, waitErr)
 		err2 = ctx.Err()
 	}
 	<-scanDone
+	select {
+	case <-stuck:
+		fatalSeen = false // a stuck host is restarted quickly, not left to the user
+	default:
+	}
 
 	exit := "exited"
 	if err2 != nil {
@@ -132,7 +174,7 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 }
 
 // scanClaude reads the TUI output, writes a cleaned log and updates state.
-func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance) (fatal bool) {
+func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance, unconnectedSince *atomic.Int64) (fatal bool) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	last := ""
@@ -155,8 +197,10 @@ func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance)
 			switch {
 			case strings.Contains(line, "Connected"):
 				st.Status = state.Connected
+				unconnectedSince.Store(0)
 			case strings.Contains(line, "Reconnecting"), strings.Contains(line, "Connecting"):
 				st.Status = state.Connecting
+				unconnectedSince.CompareAndSwap(0, time.Now().UnixNano())
 			}
 			if m := capacityRe.FindStringSubmatch(line); m != nil {
 				st.Capacity = m[1] + "/" + m[2]

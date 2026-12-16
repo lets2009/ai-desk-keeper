@@ -26,6 +26,11 @@ func (s *Supervisor) copilotOnce(ctx context.Context, in config.Instance) (fatal
 		})
 		return true
 	}
+	bin, err := s.bin(config.AgentCopilot)
+	if err != nil {
+		s.missingCLI(in.Name, err)
+		return true
+	}
 	logw, err := openLog(s.stateDir, in.Name)
 	if err != nil {
 		s.logf("%s: open log: %v", in.Name, err)
@@ -33,7 +38,7 @@ func (s *Supervisor) copilotOnce(ctx context.Context, in config.Instance) (fatal
 	}
 	defer logw.Close()
 
-	cmd := exec.Command(s.copilotPath, in.ExtraArgs...)
+	cmd := exec.Command(bin, in.ExtraArgs...)
 	cmd.Dir = in.Dir
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
 	s.store.Update(in.Name, func(st *state.Instance) {

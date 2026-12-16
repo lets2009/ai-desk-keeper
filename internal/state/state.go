@@ -65,6 +65,20 @@ type Store struct {
 	mu   sync.Mutex
 	path string
 	f    File
+
+	// onNeedsUser is called (outside the lock) when an instance first
+	// reaches an error that only the user can fix (status error with a
+	// hint). It is called again only after the instance recovered or the
+	// hint changed, so the user is told once, not on every retry.
+	onNeedsUser func(name, hint string)
+	notified    map[string]string
+}
+
+// OnNeedsUser sets the function told when an instance needs the user.
+func (s *Store) OnNeedsUser(fn func(name, hint string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onNeedsUser = fn
 }
 
 // Path returns the state file path inside dir.
@@ -96,6 +110,31 @@ func (s *Store) Update(name string, fn func(*Instance)) {
 	fn(in)
 	s.f.UpdatedAt = time.Now()
 	_ = s.writeLocked()
+	if call := s.needsUserLocked(in); call != nil {
+		s.mu.Unlock()
+		call()
+		s.mu.Lock()
+	}
+}
+
+// needsUserLocked decides whether the user should be told about in now.
+func (s *Store) needsUserLocked(in *Instance) func() {
+	if s.notified == nil {
+		s.notified = map[string]string{}
+	}
+	switch in.Status {
+	case Connected, Running, Stopped, Disabled:
+		delete(s.notified, in.Name)
+		return nil
+	case Error:
+		if in.Hint == "" || s.notified[in.Name] == in.Hint || s.onNeedsUser == nil {
+			return nil
+		}
+		s.notified[in.Name] = in.Hint
+		fn, name, hint := s.onNeedsUser, in.Name, in.Hint
+		return func() { fn(name, hint) }
+	}
+	return nil
 }
 
 func (s *Store) writeLocked() error {

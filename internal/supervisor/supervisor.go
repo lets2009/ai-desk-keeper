@@ -10,9 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/notify"
 	"github.com/lets2009/ai-remote-keeper/internal/proc"
 	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
@@ -22,6 +24,13 @@ const (
 	maxBackoff   = 5 * time.Minute
 	healthyAfter = 10 * time.Minute
 	maxLogBytes  = 10 << 20
+
+	// repairAfter is how long an instance that needs the user waits before
+	// remotekeeper tries to fix it again by itself (stop and start).
+	repairAfter = 15 * time.Minute
+	// stuckAfter is how long a host may stay unconnected before it is
+	// restarted.
+	stuckAfter = 15 * time.Minute
 )
 
 // Supervisor holds what the per-agent runners need.
@@ -34,7 +43,69 @@ type Supervisor struct {
 	copilotPath string
 	codexPath   string
 	grokPath    string
+	pathMu      sync.Mutex // guards cfg and the paths above
 	logger      *log.Logger
+	stuckAfter  time.Duration // 0 means the default (tests set it shorter)
+	repairWait  time.Duration // 0 means repairAfter (tests set it shorter)
+}
+
+func (s *Supervisor) repairLimit() time.Duration {
+	if s.repairWait > 0 {
+		return s.repairWait
+	}
+	return repairAfter
+}
+
+func (s *Supervisor) stuckLimit() time.Duration {
+	if s.stuckAfter > 0 {
+		return s.stuckAfter
+	}
+	return stuckAfter
+}
+
+// setConfig replaces the configuration and forgets the resolved paths, so
+// each agent's path is looked up again (it may have been changed).
+func (s *Supervisor) setConfig(cfg *config.Config) {
+	s.pathMu.Lock()
+	defer s.pathMu.Unlock()
+	s.cfg = cfg
+	s.claudePath, s.copilotPath, s.agyPath, s.codexPath, s.grokPath = "", "", "", "", ""
+}
+
+// bin returns the agent's executable, looking it up again when it is not
+// known (after a settings change, or when it was installed later). Runners
+// call it on every start, so a CLI that moved or was installed after the
+// keeper started is found without a restart.
+func (s *Supervisor) bin(agent string) (string, error) {
+	if err := s.resolve(agent); err != nil {
+		return "", err
+	}
+	s.pathMu.Lock()
+	defer s.pathMu.Unlock()
+	switch agent {
+	case config.AgentClaude:
+		return s.claudePath, nil
+	case config.AgentCopilot:
+		return s.copilotPath, nil
+	case config.AgentAgy:
+		return s.agyPath, nil
+	case config.AgentCodex:
+		return s.codexPath, nil
+	case config.AgentGrok:
+		return s.grokPath, nil
+	}
+	return "", fmt.Errorf("unknown agent %q", agent)
+}
+
+// missingCLI records that the agent's CLI cannot be found; the runner keeps
+// looking (every few minutes) and goes on by itself once it appears.
+func (s *Supervisor) missingCLI(name string, err error) {
+	s.store.Update(name, func(st *state.Instance) {
+		st.Status = state.Error
+		st.LastError = err.Error()
+		st.Hint = "install the CLI or choose its location in the settings; remotekeeper keeps looking and starts it when it appears"
+		st.NextRetryAt = time.Now().Add(maxBackoff)
+	})
 }
 
 // New prepares `remotekeeper run`. It resolves agent binaries up front so a
@@ -44,7 +115,8 @@ func New(cfg *config.Config, stateDir string, logger *log.Logger) (*Supervisor, 
 	for _, in := range cfg.Instances {
 		if !in.Disabled {
 			if err := s.resolve(in.Agent); err != nil {
-				return nil, err
+				// Not fatal: the instance keeps looking for its CLI.
+				s.logf("%s: %v", in.Name, err)
 			}
 		}
 	}
@@ -116,6 +188,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		return err
 	}
 	defer m.Close()
+	m.OnNeedsUser(func(name, hint string) {
+		s.logf("%s needs you: %s", name, hint)
+		_ = notify.Send("AI Remote Keeper: "+name+" needs you", hint)
+	})
 	m.SetConfig(s.cfg)
 	for _, in := range s.cfg.Instances {
 		if !in.Disabled {
