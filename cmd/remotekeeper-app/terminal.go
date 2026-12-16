@@ -61,3 +61,11 @@ func shCommand(bin string, args []string) string {
 func shQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// openApp brings a desktop app to the front (macOS: open -a).
+func openApp(name string) error {
+	if runtime.GOOS != "darwin" {
+		return fmt.Errorf("open %s yourself", name)
+	}
+	return exec.Command("open", "-a", name).Run()
+}

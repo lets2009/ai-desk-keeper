@@ -61,6 +61,8 @@ type Instance struct {
 	LastError  string `json:"lastError"`
 	SessionURL string `json:"sessionUrl"`
 	RetryIn    string `json:"retryIn"`
+	// Actions are buttons that lead to where the problem is fixed.
+	Actions []supervisor.Action `json:"actions,omitempty"`
 }
 
 // Overview is the whole screen.
@@ -175,6 +177,9 @@ func (s *AppService) Overview() Overview {
 			}
 			in.Sessions, in.Restarts = st.Capacity, st.Restarts
 			in.Hint, in.LastError, in.SessionURL = st.Hint, st.LastError, st.SessionURL
+			if st.Status == state.Error || st.Status == state.Backoff {
+				in.Actions = supervisor.ActionsFor(c.Agent, st.Hint, st.LastError)
+			}
 			if st.PID > 0 && !st.StartedAt.IsZero() {
 				in.Uptime = since(st.StartedAt)
 			}
@@ -458,6 +463,75 @@ func (s *AppService) Logs(name string) string {
 		lines = lines[len(lines)-200:]
 	}
 	return strings.Join(lines, "\n")
+}
+
+// RunAction runs one of the buttons shown for an instance's problem. The
+// action is looked up again here from the current state, so only the
+// actions remotekeeper itself offers can run.
+func (s *AppService) RunAction(name, id string) error {
+	var snap state.File
+	if s.mgr != nil {
+		snap = s.mgr.Snapshot()
+	} else if f, err := state.Read(s.stateDir); err == nil {
+		snap = *f
+	}
+	st := snap.Instances[name]
+	if st == nil {
+		return fmt.Errorf("unknown instance %q", name)
+	}
+	var act *supervisor.Action
+	for _, a := range supervisor.ActionsFor(st.Agent, st.Hint, st.LastError) {
+		if a.ID == id {
+			a := a
+			act = &a
+		}
+	}
+	if act == nil {
+		return errors.New("this problem is already gone; refresh the window")
+	}
+	switch act.Kind {
+	case supervisor.ActURL:
+		return s.OpenURL(act.URL)
+	case supervisor.ActApp:
+		return openApp(act.App)
+	case supervisor.ActTerminal:
+		_, bin, dir, err := s.instanceCLI(name)
+		if err != nil {
+			return err
+		}
+		return openTerminal(dir, bin, act.Args...)
+	}
+	return nil // ActEdit is handled by the window
+}
+
+// instanceCLI finds an instance, its agent's executable and its folder.
+func (s *AppService) instanceCLI(name string) (*config.Instance, string, string, error) {
+	s.mu.Lock()
+	var in *config.Instance
+	for i := range s.cfg.Instances {
+		if s.cfg.Instances[i].Name == name {
+			c := s.cfg.Instances[i]
+			in = &c
+		}
+	}
+	cfg := *s.cfg
+	s.mu.Unlock()
+	if in == nil {
+		return nil, "", "", fmt.Errorf("unknown instance %q", name)
+	}
+	configured := map[string]string{
+		config.AgentClaude: cfg.ClaudePath, config.AgentCopilot: cfg.CopilotPath,
+		config.AgentAgy: cfg.AgyPath, config.AgentCodex: cfg.CodexPath, config.AgentGrok: cfg.GrokPath,
+	}[in.Agent]
+	bin, err := supervisor.ResolveBinary(configured, in.Agent)
+	if err != nil {
+		return nil, "", "", err
+	}
+	dir := in.Dir
+	if dir == "" {
+		dir, _ = os.UserHomeDir()
+	}
+	return in, bin, dir, nil
 }
 
 // Fix opens a terminal in the instance folder running the agent's CLI.

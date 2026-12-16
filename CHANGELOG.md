@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2
+
+- **One-click fixes.** When a host needs you, its red problem box now has
+  buttons that take you straight to the fix: open the CLI in a terminal to
+  sign in or trust the folder, open the right settings page (for example
+  Copilot settings on github.com, the Antigravity list), open the ChatGPT
+  desktop app to pair Codex, or choose the CLI's location / see how to
+  install it. The app decides which buttons exist; the window only sends
+  the button's ID.
+
 ## 0.3.1
 
 - **Fixes itself instead of stopping.** A settings change made running agy

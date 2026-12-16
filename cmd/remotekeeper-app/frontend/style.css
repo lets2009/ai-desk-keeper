@@ -35,6 +35,7 @@ button.small { padding: 3px 9px; font-size: 13px; }
 .dir { color: var(--muted); font-size: 12px; margin: 4px 0 0 20px; word-break: break-all; }
 .problem { margin: 8px 0 0 20px; padding: 8px 10px; border-radius: 6px; background: rgba(220,38,38,.08); color: var(--text); }
 .problem b { color: var(--bad); }
+.problem .fixes { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .buttons { display: flex; gap: 6px; margin: 8px 0 0 20px; flex-wrap: wrap; }
 .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
 .empty h2 { color: var(--text); }

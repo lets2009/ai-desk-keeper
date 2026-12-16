@@ -98,6 +98,15 @@ const HINTS_JA = [
   [/^daemon status: not running$/, "agy の常駐が止まっています（起動を試しています）"],
   [/run `agy remote-control start` by hand.*/, "ターミナルで agy remote-control start を実行して、必要な操作を確かめてください"],
 ];
+// Labels of the one-click fix buttons, by action ID.
+const ACTION_JA = {
+  "choose-cli": "CLI の場所を選ぶ", install: "入れ方を見る",
+  trust: "開いてフォルダを信頼する", login: "ログインする", account: "アカウントの画面",
+  "copilot-settings": "github.com の Copilot 設定を開く", environments: "Copilot を開く（/environments）",
+  "agy-start": "agy で原因を見る", "agy-list": "Antigravity の一覧を開く",
+  chatgpt: "ChatGPT を開いてペアリング", help: "仕組みの説明",
+};
+const actionLabel = (a) => (JA && ACTION_JA[a.id]) || a.label;
 const hintText = (h) => { if (!JA || !h) return h; for (const [re, ja] of HINTS_JA) if (re.test(h)) return h.replace(re, ja); return h; };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -134,8 +143,10 @@ function render() {
     if (i.sessions) parts.push(JA ? `セッション ${i.sessions}` : `${i.sessions} ${t("sessions")}`);
     if (i.restarts) parts.push(JA ? `再起動 ${i.restarts} 回` : `${i.restarts} ${t("restarts")}`);
     if (i.retryIn) parts.push(t("retry", JA ? i.retryIn.replace(/(\d+)h/, "$1時間").replace(/(\d+)m/, "$1分").replace(/(\d+)s/, "$1秒") : i.retryIn));
+    const acts = (i.actions || []).map((a, n) =>
+      `<button class="small ${n === 0 ? "primary" : ""}" data-act="action" data-id="${esc(a.id)}" data-kind="${esc(a.kind)}" data-name="${esc(i.name)}" ${ro ? "disabled" : ""}>${a.kind === "url" ? "↗ " : ""}${esc(actionLabel(a))}</button>`).join("");
     const problem = (i.status === "error" || i.status === "backoff") && (i.hint || i.lastError)
-      ? `<div class="problem"><b>!</b> ${esc(hintText(i.hint) || i.lastError)}</div>`
+      ? `<div class="problem"><b>!</b> ${esc(hintText(i.hint) || i.lastError)}${acts ? `<div class="fixes">${acts}</div>` : ""}</div>`
       : (i.status === "running" && i.hint ? `<div class="dir">${esc(hintText(i.hint))}</div>` : "");
     const btn = (k, act, extra = "") => `<button class="small ${extra}" data-act="${act}" data-name="${esc(i.name)}" ${ro ? "disabled" : ""}>${t(k)}</button>`;
     return `<div class="card">
@@ -145,7 +156,7 @@ function render() {
       ${problem}
       <div class="buttons">
         ${i.enabled ? btn("stop", "stop") : btn("start", "start", "primary")}
-        ${i.status === "error" ? btn("fix", "fix", "primary") : btn("fix", "fix")}
+        ${i.status === "error" && !(i.actions || []).length ? btn("fix", "fix", "primary") : btn("fix", "fix")}
         ${i.sessionUrl ? `<button class="small" data-act="open" data-url="${esc(i.sessionUrl)}">${t("open")}</button>` : ""}
         <button class="small" data-act="logs" data-name="${esc(i.name)}">${t("logs")}</button>
         ${btn("edit", "edit")}
@@ -162,6 +173,9 @@ $("list").addEventListener("click", async (ev) => {
       case "start": await call("Start", name); break;
       case "stop": b.disabled = true; await call("Stop", name); break;
       case "fix": await call("Fix", name); break;
+      case "action":
+        if (b.dataset.kind === "edit") { openEditor(current.instances.find(i => i.name === name)); return; }
+        await call("RunAction", name, b.dataset.id); break;
       case "open": await call("OpenURL", b.dataset.url); break;
       case "logs": showLogs(name); return;
       case "edit": openEditor(current.instances.find(i => i.name === name)); return;
