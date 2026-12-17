@@ -69,3 +69,16 @@ func openApp(name string) error {
 	}
 	return exec.Command("open", "-a", name).Run()
 }
+
+// openFolder shows a folder in the file manager.
+func openFolder(dir string) error {
+	switch runtime.GOOS {
+	case "darwin":
+		return exec.Command("open", dir).Run()
+	case "windows":
+		// explorer.exe exits with 1 even when it worked: do not wait for it.
+		return exec.Command("explorer.exe", dir).Start()
+	default:
+		return exec.Command("xdg-open", dir).Start()
+	}
+}

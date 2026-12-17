@@ -137,6 +137,7 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 	go func() { waitErr <- cmd.Wait(); pw.Close() }()
 
 	stuck := make(chan struct{})
+	var stuckWhy string // set before stuck is closed
 	watchDone := make(chan struct{})
 	defer close(watchDone)
 	go func() {
@@ -146,12 +147,31 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 		}
 		t := time.NewTicker(every)
 		defer t.Stop()
+		prev := time.Now().Round(0) // wall clock: it jumps over a sleep
+		var wokeAt time.Time
 		for {
 			select {
 			case <-watchDone:
 				return
 			case <-t.C:
-				if since := unconnectedSince.Load(); since != 0 && time.Since(time.Unix(0, since)) > s.stuckLimit() {
+				now := time.Now().Round(0)
+				if slept(prev, now, every) {
+					wokeAt = now
+					fmt.Fprintf(logw, "%s --- the computer woke from sleep (%s asleep)\n", stamp(), now.Sub(prev).Round(time.Minute))
+				}
+				prev = now
+				since := unconnectedSince.Load()
+				if since == 0 {
+					wokeAt = time.Time{} // connected again by itself
+					continue
+				}
+				if time.Since(time.Unix(0, since)) > s.stuckLimit() {
+					stuckWhy = fmt.Sprintf("not connected for %s", s.stuckLimit())
+					close(stuck)
+					return
+				}
+				if !wokeAt.IsZero() && now.Sub(wokeAt) >= s.wakeLimit() {
+					stuckWhy = fmt.Sprintf("not connected %s after the computer woke", s.wakeLimit())
 					close(stuck)
 					return
 				}
@@ -167,9 +187,9 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 		proc.Stop(cmd.Process.Pid, waitErr)
 		err2 = fmt.Errorf("stopped: the Claude sign-in has expired")
 	case <-stuck:
-		fmt.Fprintf(logw, "%s --- not connected for %s: restarting\n", stamp(), s.stuckLimit())
+		fmt.Fprintf(logw, "%s --- %s: restarting\n", stamp(), stuckWhy)
 		proc.Stop(cmd.Process.Pid, waitErr)
-		err2 = fmt.Errorf("restarted by remotekeeper: not connected for %s", s.stuckLimit())
+		err2 = fmt.Errorf("restarted by remotekeeper: %s", stuckWhy)
 	case <-ctx.Done():
 		proc.Stop(cmd.Process.Pid, waitErr)
 		err2 = ctx.Err()
@@ -272,4 +292,11 @@ func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance,
 		}
 	}
 	return fatal
+}
+
+// slept reports whether the gap between two ticks of a ticker that fires
+// every `every` (measured on the wall clock) means the computer was asleep.
+func slept(prev, now time.Time, every time.Duration) bool {
+	gap := now.Sub(prev)
+	return gap > 3*every && gap > 2*time.Minute
 }

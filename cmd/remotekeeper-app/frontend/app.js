@@ -10,6 +10,10 @@ const T = {
   emptyText: ["Add a project folder and choose an AI. AI Remote Keeper keeps it ready so you can use it from your phone or browser.",
               "プロジェクトのフォルダを追加して、AI を選んでください。スマホやブラウザからいつでも使えるように待ち受けを続けます。"],
   autostart: ["Start at login", "パソコンの起動時に開始"],
+  keepAwake: ["Keep the computer awake", "待ち受け中はスリープさせない"],
+  keepAwakeTip: ["While a folder is standing by, the computer does not go to sleep by itself (sleep drops every connection). The display can still turn off.",
+                 "待ち受け中は、パソコンが勝手にスリープしないようにします（スリープすると接続がすべて切れるため）。画面は消えてもかまいません。"],
+  logsFolder: ["Logs folder", "ログのフォルダ"],
   check: ["Check setup", "準備を点検"],
   agent: ["AI", "AI"], folder: ["Folder", "フォルダ"], choose: ["Choose…", "選ぶ…"],
   name: ["Name (shown in the app)", "名前（アプリの一覧に出ます）"], nameRule: ["Letters, digits, . _ - only", "英数字と . _ - だけ"],
@@ -284,6 +288,13 @@ $("checkBtn").addEventListener("click", async () => {
 
 for (const id of ["add", "add2"]) $(id).addEventListener("click", () => openEditor(null));
 
+$("keepAwake").addEventListener("change", async (ev) => {
+  try { await call("SetKeepAwake", ev.target.checked); }
+  catch (e) { alert(e.message || e); ev.target.checked = !ev.target.checked; }
+});
+$("logsBtn").addEventListener("click", async () => {
+  try { await call("OpenLogs"); } catch (e) { alert(e.message || e); }
+});
 $("autostart").addEventListener("change", async (ev) => {
   try { await call("SetAutostart", ev.target.checked); }
   catch (e) { alert(e.message || e); ev.target.checked = !ev.target.checked; }
@@ -291,5 +302,8 @@ $("autostart").addEventListener("change", async (ev) => {
 
 applyI18n();
 call("Autostart").then(v => { $("autostart").checked = !!v; }).catch(() => {});
+$("keepAwakeRow").title = t("keepAwakeTip");
+call("KeepAwake").then(v => { $("keepAwake").checked = !!v; }).catch(() => {});
+call("Overview").then(ov => { if (ov.os === "linux") $("keepAwakeRow").classList.add("hidden"); }).catch(() => {});
 refresh();
 setInterval(refresh, 2000);

@@ -43,12 +43,16 @@ type Instance struct {
 // Config is the whole configuration file.
 type Config struct {
 	// Optional absolute paths; looked up in PATH when empty.
-	ClaudePath  string     `yaml:"claude_path,omitempty"`
-	AgyPath     string     `yaml:"agy_path,omitempty"`
-	CopilotPath string     `yaml:"copilot_path,omitempty"`
-	CodexPath   string     `yaml:"codex_path,omitempty"`
-	GrokPath    string     `yaml:"grok_path,omitempty"`
-	Instances   []Instance `yaml:"instances"`
+	ClaudePath  string `yaml:"claude_path,omitempty"`
+	AgyPath     string `yaml:"agy_path,omitempty"`
+	CopilotPath string `yaml:"copilot_path,omitempty"`
+	CodexPath   string `yaml:"codex_path,omitempty"`
+	GrokPath    string `yaml:"grok_path,omitempty"`
+	// AllowSleep lets the computer sleep while hosts are standing by. By
+	// default the desktop app keeps it awake (Windows, macOS), because a
+	// sleeping computer drops every connection.
+	AllowSleep bool       `yaml:"allow_sleep,omitempty"`
+	Instances  []Instance `yaml:"instances"`
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)

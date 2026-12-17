@@ -154,3 +154,25 @@ func TestNeedsUserToldOnce(t *testing.T) {
 		t.Fatalf("told %d times: %v", len(got), got)
 	}
 }
+
+func TestSlept(t *testing.T) {
+	base := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	cases := []struct {
+		gap  time.Duration
+		want bool
+	}{
+		{time.Minute, false},
+		{2 * time.Minute, false}, // a late tick, not a sleep
+		{3*time.Minute + time.Second, true},
+		{8 * time.Hour, true},
+	}
+	for _, c := range cases {
+		if got := slept(base, base.Add(c.gap), time.Minute); got != c.want {
+			t.Errorf("slept(gap %s) = %v, want %v", c.gap, got, c.want)
+		}
+	}
+	// A short ticker (tests) still needs more than two minutes.
+	if slept(base, base.Add(90*time.Second), 10*time.Second) {
+		t.Error("90 s with a 10 s ticker counted as sleep")
+	}
+}

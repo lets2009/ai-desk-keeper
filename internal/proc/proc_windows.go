@@ -13,13 +13,34 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Setup starts the child in a new process group without a console window,
-// so Ctrl-Break can be sent to it alone.
+// Setup starts a long-running host in its own process group.
+//
+// From the desktop app (which has no console) the host gets a console that
+// has no window at all (CREATE_NO_WINDOW). Hiding a new console's window
+// (SW_HIDE) is not enough: when Windows Terminal is the default terminal it
+// opens a window or tab anyway, and closing it ends the host. With no
+// window, the host's own children (git, bash, node) share the windowless
+// console and open none either.
+//
+// From the CLI (a console program) the host shares our console, as before,
+// so Ctrl-Break can reach it.
 func Setup(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP,
-		HideWindow:    true,
+	flags := uint32(windows.CREATE_NEW_PROCESS_GROUP)
+	if !hasConsole() {
+		flags |= windows.CREATE_NO_WINDOW
 	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags, HideWindow: true}
+}
+
+var procGetConsoleWindow = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow")
+
+// hasConsole reports whether this process is attached to a console.
+func hasConsole() bool {
+	if procGetConsoleWindow.Find() != nil {
+		return false
+	}
+	h, _, _ := procGetConsoleWindow.Call()
+	return h != 0
 }
 
 // Stop sends Ctrl-Break to the child's group and gives it ctrlBreakGrace,
@@ -70,8 +91,7 @@ func Lock(path string) (func(), error) {
 }
 
 // HideConsole makes a short-lived console command (a status check, taskkill)
-// run without opening a console window. Use Setup for long-running hosts:
-// they keep a hidden console that their own children share.
+// run without opening a console window. Long-running hosts use Setup.
 func HideConsole(cmd *exec.Cmd) *exec.Cmd {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}

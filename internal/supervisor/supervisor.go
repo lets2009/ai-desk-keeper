@@ -31,6 +31,9 @@ const (
 	// stuckAfter is how long a host may stay unconnected before it is
 	// restarted.
 	stuckAfter = 15 * time.Minute
+	// wakeGrace is how long a host may stay unconnected after the computer
+	// wakes from sleep before it is restarted (instead of stuckAfter).
+	wakeGrace = 90 * time.Second
 )
 
 // Supervisor holds what the per-agent runners need.
@@ -47,6 +50,14 @@ type Supervisor struct {
 	logger      *log.Logger
 	stuckAfter  time.Duration // 0 means the default (tests set it shorter)
 	repairWait  time.Duration // 0 means repairAfter (tests set it shorter)
+	wakeWait    time.Duration // 0 means wakeGrace (tests set it shorter)
+}
+
+func (s *Supervisor) wakeLimit() time.Duration {
+	if s.wakeWait > 0 {
+		return s.wakeWait
+	}
+	return wakeGrace
 }
 
 func (s *Supervisor) repairLimit() time.Duration {

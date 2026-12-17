@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -36,6 +37,7 @@ type AppService struct {
 	mgr       *supervisor.Manager // nil when another supervisor holds the lock
 	readOnly  string              // why the app only watches
 	loadErr   string
+	awake     awake
 }
 
 func newAppService(cfgPath, stateDir string, logger *log.Logger) *AppService {
@@ -113,6 +115,7 @@ func (s *AppService) shutdown() {
 	if mgr != nil {
 		mgr.Close()
 	}
+	s.awake.Set(false)
 }
 
 func (s *AppService) summaryLoop() {
@@ -132,6 +135,10 @@ func (s *AppService) summaryLoop() {
 				bad++
 			}
 		}
+		s.mu.Lock()
+		keep := s.mgr != nil && !s.cfg.AllowSleep
+		s.mu.Unlock()
+		s.awake.Set(keep && total > 0)
 		text := tr(fmt.Sprintf("%d of %d standing by", on, total), fmt.Sprintf("%d / %d 台が待ち受け中", on, total))
 		if bad > 0 {
 			text += tr(fmt.Sprintf(" · %d need attention", bad), fmt.Sprintf("・%d 台が要対応", bad))
@@ -605,6 +612,36 @@ func (s *AppService) SetAutostart(on bool) error {
 		})
 	}
 	return s.app.Autostart.Disable()
+}
+
+// KeepAwake reports whether the app keeps the computer from sleeping while
+// hosts stand by.
+func (s *AppService) KeepAwake() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.cfg.AllowSleep
+}
+
+// SetKeepAwake turns keeping the computer awake on or off.
+func (s *AppService) SetKeepAwake(on bool) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := *s.cfg
+	next.AllowSleep = !on
+	if err := config.Save(s.cfgPath, &next); err != nil {
+		return err
+	}
+	s.cfg = &next
+	return nil
+}
+
+// OpenLogs shows the logs folder in the file manager, so the logs can be
+// copied or sent.
+func (s *AppService) OpenLogs() error {
+	return openFolder(filepath.Join(s.stateDir, "logs"))
 }
 
 func since(t time.Time) string {

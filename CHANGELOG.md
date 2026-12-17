@@ -19,6 +19,21 @@
 - **Windows: no more console windows popping up.** Status checks (agy,
   Codex), the CLI checks (`--version`, `auth status`) and taskkill now run
   without a console window.
+- **Windows: the hosts themselves no longer open a window.** Claude and
+  Grok hosts were started with a hidden new console, but when Windows
+  Terminal is the default terminal it shows a window or tab anyway (each
+  restart, each new session), and closing it ended the host and dropped the
+  connection. From the app the hosts now get a console with no window at
+  all, which their own children (git, bash, node) share. The
+  `remotekeeper run` command still shares its console, so Ctrl-Break works.
+- **The computer stays awake while folders stand by** (Windows and macOS;
+  turn it off with "Keep the computer awake" or `allow_sleep: true`). Sleep
+  dropped every connection. The display may still turn off.
+- **Claude: reconnects soon after the computer wakes.** A host still
+  unconnected 90 seconds after a wake from sleep is restarted, instead of
+  after 15 minutes.
+- **"Logs folder" button** opens the logs in the file manager, so they can
+  be copied or sent.
 - **Claude: an expired sign-in is noticed.** Claude Code says "Claude.ai
   login expired — run /login …" (or that the OAuth token expired or was
   revoked) without an `Error:` prefix and keeps running unconnected, so
