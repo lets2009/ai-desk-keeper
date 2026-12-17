@@ -15,14 +15,31 @@ func Setup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-// Stop asks the process group to stop (SIGINT, like Ctrl-C), then forces it.
+// Stop asks the host to stop, then forces its whole process group.
 // waitErr must deliver the result of cmd.Wait.
+//
+// The first ask (SIGINT, like Ctrl-C) goes to the host alone, not to its
+// group. A Claude host shuts its sessions down itself and keeps them so
+// they are reattached when it starts again. When the sessions got the
+// signal too, they exited by themselves first, counted as finished
+// ("Session completed") and were not reattached: the phone lost them.
+// Only if the host is still there after hostGrace does the whole group
+// get SIGTERM, then SIGKILL.
 func Stop(pid int, waitErr <-chan error) {
+	stopSteps(pid, waitErr, hostGrace, 5*time.Second)
+}
+
+// hostGrace is how long the host gets to stop its sessions (Claude waits
+// for them for a few seconds before killing them).
+const hostGrace = 20 * time.Second
+
+func stopSteps(pid int, waitErr <-chan error, grace, termGrace time.Duration) {
 	for _, step := range []struct {
-		sig  syscall.Signal
-		wait time.Duration
-	}{{syscall.SIGINT, 10 * time.Second}, {syscall.SIGTERM, 5 * time.Second}} {
-		_ = syscall.Kill(-pid, step.sig)
+		target int
+		sig    syscall.Signal
+		wait   time.Duration
+	}{{pid, syscall.SIGINT, grace}, {-pid, syscall.SIGTERM, termGrace}} {
+		_ = syscall.Kill(step.target, step.sig)
 		select {
 		case <-waitErr:
 			return

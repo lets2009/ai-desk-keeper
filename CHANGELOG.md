@@ -26,6 +26,13 @@
   connection. From the app the hosts now get a console with no window at
   all, which their own children (git, bash, node) share. The
   `remotekeeper run` command still shares its console, so Ctrl-Break works.
+- **macOS/Linux: open sessions survive a restart.** Stopping a Claude host
+  sent Ctrl-C (SIGINT) to its whole process group, so its sessions got it
+  too, exited by themselves, counted as finished ("Session completed") and
+  were not reattached after the restart: on the phone the conversation was
+  cut. The first Ctrl-C now goes to the host alone, which stops its
+  sessions itself and keeps them ("Environment preserved") to reattach
+  them when it starts again; the group is forced only after 20 seconds.
 - **The computer stays awake while folders stand by** (Windows and macOS;
   turn it off with "Keep the computer awake" or `allow_sleep: true`). Sleep
   dropped every connection. The display may still turn off.
