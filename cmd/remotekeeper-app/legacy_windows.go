@@ -7,12 +7,13 @@ import (
 	"log"
 	"os/exec"
 	"strconv"
-	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
 )
 
 // removeLegacyApps stops an old copy of this app and removes its logon entry.
@@ -77,9 +78,7 @@ func taskkill(pid uint32, force bool) {
 	if force {
 		args = append([]string{"/F"}, args...)
 	}
-	cmd := exec.Command("taskkill", args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	_ = cmd.Run()
+	_ = proc.HideConsole(exec.Command("taskkill", args...)).Run()
 }
 
 func procAlive(pid uint32) bool {

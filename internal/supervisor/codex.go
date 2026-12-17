@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
 	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
@@ -45,7 +46,7 @@ func ParseCodexResult(out string) (CodexResult, bool) {
 func CodexStart(ctx context.Context, bin string) (CodexResult, string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "remote-control", "start", "--json").CombinedOutput()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, "remote-control", "start", "--json")).CombinedOutput()
 	raw := strings.TrimSpace(string(out))
 	r, ok := ParseCodexResult(raw)
 	if !ok && err == nil {
@@ -173,7 +174,7 @@ func CodexStartArgs() []string { return []string{"remote-control", "start"} }
 func codexRun(ctx context.Context, bin string, args ...string) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, args...).CombinedOutput()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, args...)).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 

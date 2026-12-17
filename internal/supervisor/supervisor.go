@@ -263,11 +263,96 @@ func LogPath(stateDir, name string) string {
 }
 
 func openLog(stateDir, name string) (io.WriteCloser, error) {
-	p := LogPath(stateDir, name)
-	if fi, err := os.Stat(p); err == nil && fi.Size() > maxLogBytes {
-		_ = os.Rename(p, p+".1")
+	l := &rotLog{path: LogPath(stateDir, name), max: maxLogBytes}
+	if err := l.open(); err != nil {
+		return nil, err
 	}
-	return os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	return l, nil
+}
+
+// rotLog is an append-only log that moves itself to <name>.1 once it grows
+// past max, also while the host keeps running (a host can run for weeks).
+type rotLog struct {
+	mu   sync.Mutex
+	path string
+	max  int64
+	f    *os.File
+	size int64
+}
+
+func (l *rotLog) open() error {
+	if fi, err := os.Stat(l.path); err == nil && fi.Size() > l.max {
+		_ = os.Rename(l.path, l.path+".1")
+	}
+	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	l.f, l.size = f, 0
+	if fi, err := f.Stat(); err == nil {
+		l.size = fi.Size()
+	}
+	return nil
+}
+
+func (l *rotLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.f == nil {
+		return 0, os.ErrClosed
+	}
+	if l.size > l.max {
+		l.f.Close()
+		_ = os.Rename(l.path, l.path+".1")
+		if err := l.open(); err != nil {
+			l.f = nil
+			return 0, err
+		}
+	}
+	n, err := l.f.Write(p)
+	l.size += int64(n)
+	return n, err
+}
+
+func (l *rotLog) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.f == nil {
+		return nil
+	}
+	err := l.f.Close()
+	l.f = nil
+	return err
+}
+
+// lineFilter drops lines the host already printed a moment ago. The Claude
+// host redraws its whole status screen every second; without this the log
+// grew by about 50 MB a day with the same few lines.
+type lineFilter struct {
+	seen  map[string]time.Time
+	quiet time.Duration
+	now   func() time.Time
+}
+
+func newLineFilter(quiet time.Duration) *lineFilter {
+	return &lineFilter{seen: map[string]time.Time{}, quiet: quiet, now: time.Now}
+}
+
+// fresh reports whether line should be written now.
+func (f *lineFilter) fresh(line string) bool {
+	now := f.now()
+	if t, ok := f.seen[line]; ok && now.Sub(t) < f.quiet {
+		return false
+	}
+	if len(f.seen) > 2000 {
+		for k, t := range f.seen {
+			if now.Sub(t) >= f.quiet {
+				delete(f.seen, k)
+			}
+		}
+	}
+	f.seen[line] = now
+	return true
 }
 
 func stamp() string { return time.Now().Format("2006-01-02 15:04:05") }

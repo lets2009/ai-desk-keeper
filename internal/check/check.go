@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
 	"github.com/lets2009/ai-remote-keeper/internal/supervisor"
 )
 
@@ -146,7 +147,7 @@ func Items(ctx context.Context, cfg *config.Config) []Item {
 func version(ctx context.Context, bin string) string {
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "--version").Output()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, "--version")).Output()
 	if err != nil {
 		return "version unknown"
 	}
@@ -158,7 +159,7 @@ func version(ctx context.Context, bin string) string {
 func checkClaudeAuth(ctx context.Context, bin string, ok, bad func(string, ...any)) {
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "auth", "status").Output()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, "auth", "status")).Output()
 	var st struct {
 		LoggedIn       bool   `json:"loggedIn"`
 		AuthMethod     string `json:"authMethod"`
@@ -256,7 +257,7 @@ func checkCopilot(ctx context.Context, cfg *config.Config, ok, bad, note func(st
 	case os.Getenv("COPILOT_GITHUB_TOKEN") != "", os.Getenv("GH_TOKEN") != "", os.Getenv("GITHUB_TOKEN") != "":
 		ok("token found in the environment (COPILOT_GITHUB_TOKEN / GH_TOKEN / GITHUB_TOKEN)")
 	default:
-		if gh, err := exec.LookPath("gh"); err == nil && exec.CommandContext(ctx, gh, "auth", "status").Run() == nil {
+		if gh, err := exec.LookPath("gh"); err == nil && proc.HideConsole(exec.CommandContext(ctx, gh, "auth", "status")).Run() == nil {
 			ok("signed in through GitHub CLI (gh); `copilot login` also works")
 		} else {
 			note("sign-in not confirmed: if copilot asks, run `copilot login`")

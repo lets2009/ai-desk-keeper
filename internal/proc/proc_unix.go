@@ -50,3 +50,6 @@ func Lock(path string) (func(), error) {
 	}
 	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }
+
+// HideConsole: only Windows opens console windows for child processes.
+func HideConsole(cmd *exec.Cmd) *exec.Cmd { return cmd }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/lets2009/ai-remote-keeper/internal/config"
+	"github.com/lets2009/ai-remote-keeper/internal/proc"
 	"github.com/lets2009/ai-remote-keeper/internal/state"
 )
 
@@ -23,7 +24,7 @@ var agyStatusRe = regexp.MustCompile(`(?i)daemon (?:status:|state\s*=)\s*(.+)`)
 func AgyStatus(ctx context.Context, bin string) (status, raw string, err error) {
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, "remote-control", "status").CombinedOutput()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, "remote-control", "status")).CombinedOutput()
 	raw = strings.TrimSpace(string(out))
 	if m := agyStatusRe.FindStringSubmatch(raw); m != nil {
 		status = strings.ToLower(strings.TrimSpace(m[1]))
@@ -207,7 +208,7 @@ func (s *Supervisor) agyStart(ctx context.Context, bin string, in config.Instanc
 func agyRun(ctx context.Context, bin string, args ...string) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, bin, args...).CombinedOutput()
+	out, err := proc.HideConsole(exec.CommandContext(cctx, bin, args...)).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 

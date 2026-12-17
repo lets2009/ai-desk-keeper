@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,10 +20,22 @@ import (
 )
 
 var (
-	ansiRe     = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+	ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+	// oscRe removes terminal hyperlinks (ESC ] 8 ;; url ESC \ or BEL).
+	oscRe      = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
 	capacityRe = regexp.MustCompile(`Capacity:\s*(\d+)\s*/\s*(\d+)`)
 	sessionRe  = regexp.MustCompile(`https://claude\.ai/code/[A-Za-z0-9_/-]+`)
+	// signInLostRe matches what Claude Code prints when its claude.ai sign-in
+	// has expired or was revoked (wording taken from Claude Code 2.1). These
+	// lines do not start with "Error:", and the host keeps running without a
+	// connection, so they are checked on their own.
+	signInLostRe = regexp.MustCompile(`(?i)login expired|sign-in on this machine has expired|oauth (?:access )?token (?:has )?(?:expired|revoked)|failed to authenticate|please run /login|run /login|not logged in|log in again|invalid api key|(?:auth\w*|sign-?in|log ?in)\W{0,3}(?:timed out|timeout)`)
 )
+
+// logQuiet is how long a line the host printed is not written again.
+const logQuiet = 30 * time.Minute
+
+const signInHint = "sign in to Claude Code: run `claude` and use /login (remotekeeper never handles your login)"
 
 // fatalHint recognises errors that restarting will not fix by itself.
 func fatalHint(line, dir string) string {
@@ -33,7 +46,7 @@ func fatalHint(line, dir string) string {
 	case strings.Contains(l, "logged in"), strings.Contains(l, "log in"),
 		strings.Contains(l, "/login"), strings.Contains(l, "authentication"),
 		strings.Contains(l, "sign in"), strings.Contains(l, "signed in"):
-		return "sign in to Claude Code: run `claude` and use /login (remotekeeper never handles your login)"
+		return signInHint
 	case strings.Contains(l, "folder_taken"), strings.Contains(l, "already"):
 		return "another Remote Control host is already registered for this folder"
 	}
@@ -106,13 +119,18 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 
 	scanDone := make(chan struct{})
 	var fatalSeen bool
+	// signInLost is closed when the host says its sign-in has expired: it
+	// will not reconnect by itself, so stop it and wait for the user.
+	signInLost := make(chan struct{})
+	var lostOnce sync.Once
+	onSignInLost := func() { lostOnce.Do(func() { close(signInLost) }) }
 	// unconnectedSince is when the host last lost (or never had) its
 	// connection; 0 while connected.
 	var unconnectedSince atomic.Int64
 	unconnectedSince.Store(time.Now().UnixNano())
 	go func() {
 		defer close(scanDone)
-		fatalSeen = s.scanClaude(pr, logw, in, &unconnectedSince)
+		fatalSeen = s.scanClaude(pr, logw, in, &unconnectedSince, onSignInLost)
 	}()
 
 	waitErr := make(chan error, 1)
@@ -144,6 +162,10 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 	var err2 error
 	select {
 	case err2 = <-waitErr:
+	case <-signInLost:
+		fmt.Fprintf(logw, "%s --- the Claude sign-in has expired: stopping until you sign in again\n", stamp())
+		proc.Stop(cmd.Process.Pid, waitErr)
+		err2 = fmt.Errorf("stopped: the Claude sign-in has expired")
 	case <-stuck:
 		fmt.Fprintf(logw, "%s --- not connected for %s: restarting\n", stamp(), s.stuckLimit())
 		proc.Stop(cmd.Process.Pid, waitErr)
@@ -154,9 +176,14 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 	}
 	<-scanDone
 	select {
-	case <-stuck:
-		fatalSeen = false // a stuck host is restarted quickly, not left to the user
+	case <-signInLost:
+		fatalSeen = true
 	default:
+		select {
+		case <-stuck:
+			fatalSeen = false // a stuck host is restarted quickly, not left to the user
+		default:
+		}
 	}
 
 	exit := "exited"
@@ -174,39 +201,64 @@ func (s *Supervisor) claudeOnce(ctx context.Context, in config.Instance) (fatal 
 }
 
 // scanClaude reads the TUI output, writes a cleaned log and updates state.
-func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance, unconnectedSince *atomic.Int64) (fatal bool) {
+func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance, unconnectedSince *atomic.Int64, onSignInLost func()) (fatal bool) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	last := ""
+	lines := newLineFilter(logQuiet)
+	status := ""
 	for sc.Scan() {
-		line := strings.TrimSpace(ansiRe.ReplaceAllString(sc.Text(), ""))
+		raw := strings.TrimSpace(ansiRe.ReplaceAllString(sc.Text(), ""))
+		// Session lines are links: the URL is inside the hyperlink, the
+		// visible text is the session's title.
+		session := sessionRe.FindString(raw)
+		line := strings.TrimSpace(oscRe.ReplaceAllString(raw, ""))
+		if session != "" {
+			line = session + " " + line
+		}
 		if line == "" {
 			continue
 		}
-		if line != last {
+		if lines.fresh(line) {
 			fmt.Fprintf(logw, "%s %s\n", stamp(), line)
-			last = line
 		}
 		hint := fatalHint(line, in.Dir)
 		isErr := strings.HasPrefix(line, "Error:") || strings.HasPrefix(strings.ToLower(line), "error")
+		// A session's title is the user's words: never read it as an error.
+		signInLost := session == "" && signInLostRe.MatchString(line)
+		if signInLost {
+			hint, isErr = signInHint, true
+		}
 		if hint != "" && isErr {
 			fatal = true
 		}
+		next := ""
+		switch {
+		case strings.Contains(line, "Connected"):
+			next = "connected"
+		case strings.Contains(line, "Reconnecting"), strings.Contains(line, "Connecting"):
+			next = "connecting"
+		}
+		if next != "" && next != status {
+			if status != "" {
+				fmt.Fprintf(logw, "%s --- %s\n", stamp(), next)
+			}
+			status = next
+		}
 		s.store.Update(in.Name, func(st *state.Instance) {
 			st.LastOutputAt = time.Now()
-			switch {
-			case strings.Contains(line, "Connected"):
+			switch next {
+			case "connected":
 				st.Status = state.Connected
 				unconnectedSince.Store(0)
-			case strings.Contains(line, "Reconnecting"), strings.Contains(line, "Connecting"):
+			case "connecting":
 				st.Status = state.Connecting
 				unconnectedSince.CompareAndSwap(0, time.Now().UnixNano())
 			}
 			if m := capacityRe.FindStringSubmatch(line); m != nil {
 				st.Capacity = m[1] + "/" + m[2]
 			}
-			if m := sessionRe.FindString(line); m != "" {
-				st.SessionURL = m
+			if session != "" {
+				st.SessionURL = session
 			}
 			if isErr {
 				st.LastError = line
@@ -215,6 +267,9 @@ func (s *Supervisor) scanClaude(r io.Reader, logw io.Writer, in config.Instance,
 				}
 			}
 		})
+		if signInLost && onSignInLost != nil {
+			onSignInLost()
+		}
 	}
 	return fatal
 }

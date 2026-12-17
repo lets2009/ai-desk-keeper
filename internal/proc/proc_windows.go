@@ -30,9 +30,7 @@ func Stop(pid int, waitErr <-chan error) {
 	politeStop(
 		func() error { return windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(pid)) },
 		func() {
-			cmd := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
-			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-			_ = cmd.Run()
+			_ = HideConsole(exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))).Run()
 		},
 		waitErr, ctrlBreakGrace, 10*time.Second)
 }
@@ -69,4 +67,16 @@ func Lock(path string) (func(), error) {
 		return nil, fmt.Errorf("another `remotekeeper run` is already running (lock %s)", path)
 	}
 	return func() { _ = windows.UnlockFileEx(h, 0, 1, 0, ol); f.Close() }, nil
+}
+
+// HideConsole makes a short-lived console command (a status check, taskkill)
+// run without opening a console window. Use Setup for long-running hosts:
+// they keep a hidden console that their own children share.
+func HideConsole(cmd *exec.Cmd) *exec.Cmd {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.HideWindow = true
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
+	return cmd
 }

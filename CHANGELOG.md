@@ -16,6 +16,20 @@
   before killing them. When Ctrl-Break cannot be sent the hosts (and their
   `claude`/`grok` children) are now killed at once; when it can (the
   `remotekeeper run` command) they get 3 seconds to stop by themselves.
+- **Windows: no more console windows popping up.** Status checks (agy,
+  Codex), the CLI checks (`--version`, `auth status`) and taskkill now run
+  without a console window.
+- **Claude: an expired sign-in is noticed.** Claude Code says "Claude.ai
+  login expired — run /login …" (or that the OAuth token expired or was
+  revoked) without an `Error:` prefix and keeps running unconnected, so
+  nothing happened. The host is now stopped, shown in red with the sign-in
+  button, and you get one notification. A single session's 401 or a session
+  whose title mentions /login does not count.
+- **Logs stay small.** The Claude host redraws its status screen every
+  second and every redraw was logged (about 50 MB a day per host). A line is
+  now written again only after 30 minutes, connection changes are logged as
+  one line, terminal hyperlinks are removed, and the log is moved to
+  `.log.1` at 10 MB while the host runs, not only when it starts.
 
 ## 0.3.2
 
